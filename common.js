@@ -46,8 +46,38 @@ window.DL30 = {
   getScope() {
     return this._scope;
   },
+  getUrlParams() {
+    const raw = (typeof window !== 'undefined' && typeof window.__QS === 'string') ? window.__QS : location.search;
+    return new URLSearchParams(raw || '');
+  },
+  setUrlParams(updates) {
+    const p = this.getUrlParams();
+    for (const [k, v] of Object.entries(updates || {})) {
+      if (v === null || v === undefined || v === '') p.delete(k);
+      else p.set(k, String(v));
+    }
+    const qs = p.toString();
+    if (typeof window !== 'undefined' && typeof window.__QS === 'string') {
+      window.__QS = qs ? `?${qs}` : '';
+    }
+    try {
+      const nextUrl = qs ? `${location.pathname}?${qs}` : location.pathname;
+      history.replaceState(null, '', nextUrl);
+    } catch (e) {}
+  },
+  syncNavScopeLinks() {
+    const sc = this._scope;
+    document.querySelectorAll('nav a[href]').forEach(a => {
+      const raw = a.getAttribute('href') || '';
+      if (!/^\.\/(index|simulator|meta)\.html/.test(raw)) return;
+      const [base, qStr = ''] = raw.split('?');
+      const p = new URLSearchParams(qStr);
+      p.set('scope', sc);
+      a.setAttribute('href', `${base}?${p.toString()}`);
+    });
+  },
   resolveInitialScope() {
-    const q = new URLSearchParams(location.search).get('scope');
+    const q = this.getUrlParams().get('scope');
     if (q && this.SCOPE_FILES[q]) return q;
     try {
       const saved = localStorage.getItem('dl30_scope');
@@ -59,6 +89,7 @@ window.DL30 = {
     document.querySelectorAll('#dl30-scope-switch .scope-btn').forEach(b => {
       b.dataset.active = (b.dataset.scope === this._scope) ? 'true' : 'false';
     });
+    this.syncNavScopeLinks();
   },
   updateLivePill(data) {
     const pill = document.getElementById('dl30-live-pill');
@@ -88,6 +119,7 @@ window.DL30 = {
     const key = this.SCOPE_FILES[scope] ? scope : 'all';
     this._scope = key;
     try { localStorage.setItem('dl30_scope', key); } catch (e) {}
+    this.setUrlParams({ scope: key });
     this.syncScopeButtons();
     if (!this._cache[key]) {
       const bust = (key === 'pre' || key === 'p741') ? '1' : String(Math.floor(Date.now() / 60000));

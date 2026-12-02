@@ -117,7 +117,7 @@
       }).sort((a, b) => b.wins - a.wins || b.games - a.games || a.name.localeCompare(b.name));
 
       document.getElementById('teams-grid').innerHTML = list.map(t => `
-        <a href="./index.html?team=${encodeURIComponent(t.id)}" class="block p-2.5 rounded-lg bg-[var(--background)] border ${t.id === 'gamerlegion' ? 'border-[var(--primary)]/60' : 'border-[var(--border)] hover:border-[var(--primary)]'} transition-colors space-y-1 text-xs">
+        <a href="./index.html?team=${encodeURIComponent(t.id)}&scope=${encodeURIComponent(DL30.getScope())}" class="block p-2.5 rounded-lg bg-[var(--background)] border ${t.id === 'gamerlegion' ? 'border-[var(--primary)]/60' : 'border-[var(--border)] hover:border-[var(--primary)]'} transition-colors space-y-1 text-xs">
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold truncate ${t.id === 'gamerlegion' ? 'text-[var(--primary)]' : ''}">${esc(t.name)}</span>
             <span class="font-mono text-[11px] shrink-0 ${t.games ? 'text-[var(--foreground)] font-semibold' : 'text-[var(--muted-foreground)]'}">${t.games ? `${t.wins}–${t.losses} (${t.games}g)` : '0g'}</span>
@@ -174,17 +174,39 @@
         </div>`).join('') : `<div class="text-xs text-[var(--muted-foreground)] py-6 text-center">Waiting for first completed DL30 game…</div>`;
     }
 
-    document.getElementById('team-filter').addEventListener('input', e => { tSearch = e.target.value; renderTeams(); });
-    document.getElementById('meta-hero-search').addEventListener('input', e => { hSearch = e.target.value; renderMetaHeroes(); });
+    function syncMetaUrl() {
+      DL30.setUrlParams({
+        scope: DL30.getScope(),
+        sort: mSort !== 'total' ? mSort : null,
+        dir: (mSort !== 'total' || mDir !== 'desc') ? mDir : null,
+        tq: tSearch.trim() || null,
+        hq: hSearch.trim() || null,
+      });
+    }
+
+    // Restore meta filters/sort from URL on load
+    (function restoreMetaFromUrl() {
+      const qp = DL30.getUrlParams();
+      const validSort = new Set(['h', 'total', 'picks', 'bans', 'p1_bans', 'wr']);
+      if (validSort.has(qp.get('sort'))) mSort = qp.get('sort');
+      if (qp.get('dir') === 'asc' || qp.get('dir') === 'desc') mDir = qp.get('dir');
+      if (qp.get('tq')) { tSearch = qp.get('tq'); document.getElementById('team-filter').value = tSearch; }
+      if (qp.get('hq')) { hSearch = qp.get('hq'); document.getElementById('meta-hero-search').value = hSearch; }
+    })();
+
+    document.getElementById('team-filter').addEventListener('input', e => { tSearch = e.target.value; syncMetaUrl(); renderTeams(); });
+    document.getElementById('meta-hero-search').addEventListener('input', e => { hSearch = e.target.value; syncMetaUrl(); renderMetaHeroes(); });
     document.querySelectorAll('th[data-msort]').forEach(th => th.addEventListener('click', () => {
       const k = th.dataset.msort;
       if (mSort === k) mDir = mDir === 'desc' ? 'asc' : 'desc';
       else { mSort = k; mDir = 'desc'; }
+      syncMetaUrl();
       renderMetaHeroes();
     }));
 
     DL30.initApp((dl30, icons) => {
       DATA = dl30; ICONS = icons;
+      syncMetaUrl();
       renderKpis(); renderTeams(); renderMetaHeroes(); renderRecentMaps();
     }).catch(err => console.error(err));
   </script>

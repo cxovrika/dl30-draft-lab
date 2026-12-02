@@ -133,7 +133,7 @@
         return a.name.localeCompare(b.name);
       });
       sel.innerHTML = list.map(t => `<option value="${esc(t.id)}">${esc(t.name)} (${t.games}g${t.games ? ` • ${t.wins}-${t.losses}` : ''})</option>`).join('');
-      const qTeam = new URLSearchParams(location.search).get('team');
+      const qTeam = DL30.getUrlParams().get('team');
       if (qTeam && DATA.teams[qTeam]) state.teamId = qTeam;
       else if (DATA.teams.gamerlegion) state.teamId = 'gamerlegion';
       else state.teamId = list[0]?.id;
@@ -144,7 +144,10 @@
       const t = getTeam();
       if (!t) return;
       document.getElementById('zero-games-note').classList.toggle('hidden', t.games > 0);
-      const simHref = t.id === 'gamerlegion' ? './simulator.html?ally=gamerlegion&opp=rise' : `./simulator.html?ally=gamerlegion&opp=${encodeURIComponent(t.id)}`;
+      const sc = encodeURIComponent(DL30.getScope());
+      const simHref = t.id === 'gamerlegion'
+        ? `./simulator.html?scope=${sc}&ally=gamerlegion&opp=rise`
+        : `./simulator.html?scope=${sc}&ally=gamerlegion&opp=${encodeURIComponent(t.id)}`;
       document.getElementById('btn-sim-team').href = simHref;
       document.getElementById('btn-sim-team').textContent = t.id === 'gamerlegion' ? 'Draft Simulator →' : `Simulate GL vs ${t.tag} →`;
 
@@ -398,29 +401,72 @@
       }).join('');
     }
 
+    function syncScoutUrl() {
+      DL30.setUrlParams({
+        scope: DL30.getScope(),
+        team: state.teamId,
+        tab: state.tab,
+        hcat: state.tab === 'heroes' ? state.hcat : null,
+        hq: (state.tab === 'heroes' && state.hsearch.trim()) ? state.hsearch.trim() : null,
+        ctype: state.tab === 'combos' ? state.ctype : null,
+        cq: (state.tab === 'combos' && state.csearch.trim()) ? state.csearch.trim() : null,
+      });
+    }
+
+    function applyTabUI(tab) {
+      state.tab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.dataset.active = (b.dataset.tab === tab));
+      ['overview', 'heroes', 'combos', 'matches'].forEach(t => document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab));
+    }
+
+    // Restore tab, subtabs, and search filters from URL on initial load
+    (function restoreScoutFromUrl() {
+      const qp = DL30.getUrlParams();
+      const validTabs = new Set(['overview', 'heroes', 'combos', 'matches']);
+      if (validTabs.has(qp.get('tab'))) applyTabUI(qp.get('tab'));
+      const validHcat = new Set(['pn', 'bn', 'vn', 'ob']);
+      if (validHcat.has(qp.get('hcat'))) {
+        state.hcat = qp.get('hcat');
+        document.querySelectorAll('.pill-btn[data-hcat]').forEach(b => b.dataset.active = (b.dataset.hcat === state.hcat));
+      }
+      if (qp.get('hq')) {
+        state.hsearch = qp.get('hq');
+        document.getElementById('hero-search').value = state.hsearch;
+      }
+      if (qp.get('ctype') === 'duo' || qp.get('ctype') === 'trio') {
+        state.ctype = qp.get('ctype');
+        document.querySelectorAll('.pill-btn[data-ctype]').forEach(b => b.dataset.active = (b.dataset.ctype === state.ctype));
+      }
+      if (qp.get('cq')) {
+        state.csearch = qp.get('cq');
+        document.getElementById('combo-search').value = state.csearch;
+      }
+    })();
+
     // Event wiring
     document.getElementById('team-select').addEventListener('change', e => {
       state.teamId = e.target.value;
-      try { history.replaceState(null, '', `?team=${encodeURIComponent(state.teamId)}`); } catch (err) {}
+      syncScoutUrl();
       renderAll();
     });
     document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
-      state.tab = btn.dataset.tab;
-      document.querySelectorAll('.tab-btn').forEach(b => b.dataset.active = (b === btn));
-      ['overview', 'heroes', 'combos', 'matches'].forEach(t => document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== state.tab));
+      applyTabUI(btn.dataset.tab);
+      syncScoutUrl();
     }));
     document.querySelectorAll('.pill-btn[data-hcat]').forEach(btn => btn.addEventListener('click', () => {
       state.hcat = btn.dataset.hcat;
       document.querySelectorAll('.pill-btn[data-hcat]').forEach(b => b.dataset.active = (b === btn));
+      syncScoutUrl();
       renderHeroes(getTeam());
     }));
-    document.getElementById('hero-search').addEventListener('input', e => { state.hsearch = e.target.value; renderHeroes(getTeam()); });
+    document.getElementById('hero-search').addEventListener('input', e => { state.hsearch = e.target.value; syncScoutUrl(); renderHeroes(getTeam()); });
     document.querySelectorAll('.pill-btn[data-ctype]').forEach(btn => btn.addEventListener('click', () => {
       state.ctype = btn.dataset.ctype;
       document.querySelectorAll('.pill-btn[data-ctype]').forEach(b => b.dataset.active = (b === btn));
+      syncScoutUrl();
       renderCombos(getTeam());
     }));
-    document.getElementById('combo-search').addEventListener('input', e => { state.csearch = e.target.value; renderCombos(getTeam()); });
+    document.getElementById('combo-search').addEventListener('input', e => { state.csearch = e.target.value; syncScoutUrl(); renderCombos(getTeam()); });
 
     DL30.initApp((dl30, icons) => {
       DATA = dl30; ICONS = icons;
@@ -430,6 +476,7 @@
         state.teamId = prevTeam;
         document.getElementById('team-select').value = prevTeam;
       }
+      syncScoutUrl();
       renderAll();
     }).catch(err => {
       document.getElementById('dl30-live-pill').textContent = 'Load error';

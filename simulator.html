@@ -1040,33 +1040,51 @@
       renderAll();
     }
 
-    function setLeftTab(tab, flashPos = 0, flashSide = null) {
+    function syncSimUrl() {
+      DL30.setUrlParams({
+        scope: DL30.getScope(),
+        ally: state.allyId,
+        opp: state.oppId,
+        fp: state.fpSide,
+        side: state.allyMapSide,
+        ltab: state.leftTab,
+        gfilter: (state.leftTab === 'grid' && state.gridFilter !== 'all') ? state.gridFilter : null,
+        attr: (state.leftTab === 'grid' && state.attrFilter !== 'all') ? state.attrFilter : null,
+        cview: state.comboView,
+        tview: state.threatView,
+        open: state.openRolesOnly ? null : '0',
+      });
+    }
+
+    function setLeftTab(tab, flashPos = 0, flashSide = null, skipUrl = false) {
       state.leftTab = tab;
       state.highlightPoolPos = flashPos;
       state.highlightPoolSide = flashSide;
       document.querySelectorAll('.pill-btn[data-ltab]').forEach(b => b.dataset.active = (b.dataset.ltab === tab));
       document.getElementById('left-view-grid').classList.toggle('hidden', tab !== 'grid');
       document.getElementById('left-view-pools').classList.toggle('hidden', tab === 'grid');
+      if (!skipUrl) syncSimUrl();
       if (tab === 'grid') renderHeroGrid();
       else renderPlayerPools();
     }
 
     document.getElementById('sel-ally').addEventListener('change', e => {
       if (e.target.value === state.oppId) state.oppId = state.allyId;
-      state.allyId = e.target.value; document.getElementById('sel-opp').value = state.oppId; resetDraft();
+      state.allyId = e.target.value; document.getElementById('sel-opp').value = state.oppId; syncSimUrl(); resetDraft();
     });
     document.getElementById('sel-opp').addEventListener('change', e => {
       if (e.target.value === state.allyId) state.allyId = state.oppId;
-      state.oppId = e.target.value; document.getElementById('sel-ally').value = state.allyId; resetDraft();
+      state.oppId = e.target.value; document.getElementById('sel-ally').value = state.allyId; syncSimUrl(); resetDraft();
     });
     document.getElementById('btn-swap-teams').addEventListener('click', () => {
       [state.allyId, state.oppId] = [state.oppId, state.allyId];
       document.getElementById('sel-ally').value = state.allyId;
       document.getElementById('sel-opp').value = state.oppId;
+      syncSimUrl();
       resetDraft();
     });
-    document.getElementById('sel-fp').addEventListener('change', e => { state.fpSide = e.target.value; resetDraft(); });
-    document.getElementById('sel-side').addEventListener('change', e => { state.allyMapSide = e.target.value; renderAll(); });
+    document.getElementById('sel-fp').addEventListener('change', e => { state.fpSide = e.target.value; syncSimUrl(); resetDraft(); });
+    document.getElementById('sel-side').addEventListener('change', e => { state.allyMapSide = e.target.value; syncSimUrl(); renderAll(); });
 
     document.getElementById('btn-undo').addEventListener('click', () => {
       if (!state.history.length) return;
@@ -1183,23 +1201,26 @@
       if (state.leftTab !== 'grid' && state.search.trim()) setLeftTab('grid');
       else renderHeroGrid();
     });
-    document.getElementById('attr-filter').addEventListener('change', e => { state.attrFilter = e.target.value; renderHeroGrid(); });
+    document.getElementById('attr-filter').addEventListener('change', e => { state.attrFilter = e.target.value; syncSimUrl(); renderHeroGrid(); });
     document.querySelectorAll('.pill-btn[data-gfilter]').forEach(btn => btn.addEventListener('click', () => {
       state.gridFilter = btn.dataset.gfilter;
       document.querySelectorAll('.pill-btn[data-gfilter]').forEach(b => b.dataset.active = (b === btn));
+      syncSimUrl();
       renderHeroGrid();
     }));
     document.querySelectorAll('.pill-btn[data-cview]').forEach(btn => btn.addEventListener('click', () => {
       state.comboView = btn.dataset.cview;
       document.querySelectorAll('.pill-btn[data-cview]').forEach(b => b.dataset.active = (b === btn));
+      syncSimUrl();
       renderCombosPanel();
     }));
     document.querySelectorAll('.pill-btn[data-tview]').forEach(btn => btn.addEventListener('click', () => {
       state.threatView = btn.dataset.tview;
       document.querySelectorAll('.pill-btn[data-tview]').forEach(b => b.dataset.active = (b === btn));
+      syncSimUrl();
       renderThreatsPanel();
     }));
-    document.getElementById('chk-open-roles').addEventListener('change', e => { state.openRolesOnly = e.target.checked; renderThreatsPanel(); });
+    document.getElementById('chk-open-roles').addEventListener('change', e => { state.openRolesOnly = e.target.checked; syncSimUrl(); renderThreatsPanel(); });
 
     const getPreviewActions = () => {
       const steps = getTurnSteps();
@@ -2077,15 +2098,53 @@
       HERO_ICONS = icons || {};
       if (!simInitialized) {
         simInitialized = true;
-        const params = new URLSearchParams(location.search);
+        const params = DL30.getUrlParams();
         const qa = params.get('ally'), qo = params.get('opp');
         const keys = Object.keys(SIM_DATA.teams);
         if (qa && SIM_DATA.teams[qa]) state.allyId = qa;
         else if (!SIM_DATA.teams[state.allyId] && keys[0]) state.allyId = keys[0];
         if (qo && SIM_DATA.teams[qo] && qo !== state.allyId) state.oppId = qo;
         else if (!SIM_DATA.teams[state.oppId] || state.oppId === state.allyId) state.oppId = keys.find(k => k !== state.allyId) || keys[0];
+
+        if (params.get('fp') === 'ally' || params.get('fp') === 'opp') {
+          state.fpSide = params.get('fp');
+          document.getElementById('sel-fp').value = state.fpSide;
+        }
+        if (params.get('side') === 'radiant' || params.get('side') === 'dire') {
+          state.allyMapSide = params.get('side');
+          document.getElementById('sel-side').value = state.allyMapSide;
+        }
+        const qgf = params.get('gfilter');
+        if (new Set(['all', 'opp_threats', 'ally_pool', 'counters']).has(qgf)) {
+          state.gridFilter = qgf;
+          document.querySelectorAll('.pill-btn[data-gfilter]').forEach(b => b.dataset.active = (b.dataset.gfilter === state.gridFilter));
+        }
+        const qattr = params.get('attr');
+        if (new Set(['all', 'str', 'agi', 'int', 'all_attr']).has(qattr)) {
+          state.attrFilter = qattr;
+          document.getElementById('attr-filter').value = state.attrFilter;
+        }
+        if (params.get('ltab') === 'pools' || params.get('ltab') === 'grid') {
+          state.leftTab = params.get('ltab');
+          document.querySelectorAll('.pill-btn[data-ltab]').forEach(b => b.dataset.active = (b.dataset.ltab === state.leftTab));
+          document.getElementById('left-view-grid').classList.toggle('hidden', state.leftTab !== 'grid');
+          document.getElementById('left-view-pools').classList.toggle('hidden', state.leftTab === 'grid');
+        }
+        if (new Set(['both', 'opp', 'ally']).has(params.get('cview'))) {
+          state.comboView = params.get('cview');
+          document.querySelectorAll('.pill-btn[data-cview]').forEach(b => b.dataset.active = (b.dataset.cview === state.comboView));
+        }
+        if (params.get('tview') === 'threats' || params.get('tview') === 'counters') {
+          state.threatView = params.get('tview');
+          document.querySelectorAll('.pill-btn[data-tview]').forEach(b => b.dataset.active = (b.dataset.tview === state.threatView));
+        }
+        if (params.get('open') === '0' || params.get('open') === 'false') {
+          state.openRolesOnly = false;
+          document.getElementById('chk-open-roles').checked = false;
+        }
       }
       populateTeamSelectors();
+      syncSimUrl();
       renderAll();
     }).catch(err => {
       const p = document.getElementById('dl30-live-pill');
