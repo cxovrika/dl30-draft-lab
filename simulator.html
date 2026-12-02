@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DreamLeague S30 — Live Draft Simulator</title>
+  <script src="./tailwindcss.js"></script>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./common.js"></script>
+  <style>
+    .pill-btn[data-active="true"], .sugg-mode-btn[data-active="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .ban-portrait { filter: grayscale(88%) brightness(0.68); }
+    .ban-slash::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--error) 50%, transparent calc(50% + 1.5px));
+      opacity: 0.85; pointer-events: none;
+    }
+    .staged-ring { outline: 2px solid var(--warning); outline-offset: 1px; z-index: 2; }
+    .combo-broken-preview { opacity: 0.48; filter: grayscale(65%); border-color: var(--error) !important; }
+    .combo-complete-preview { border-color: var(--success) !important; box-shadow: 0 0 0 1px var(--success); }
+    .combo-unlock-preview { border-color: var(--primary) !important; box-shadow: 0 0 0 1px var(--primary); }
+    .combo-danger-preview { border-color: var(--warning) !important; box-shadow: 0 0 0 1px var(--warning); }
+    .hero-btn:disabled { opacity: 0.22; filter: grayscale(100%); cursor: not-allowed; }
+    .pool-chip:disabled { opacity: 0.34; cursor: not-allowed; }
+    .row-flash { box-shadow: 0 0 0 2px var(--primary); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <nav class="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <a href="./index.html" class="font-bold text-[var(--primary)] mr-1.5 whitespace-nowrap tracking-tight">DL30 Draft Lab</a>
+        <a href="./index.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Team Scout</a>
+        <a href="./simulator.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold">Draft Simulator</a>
+        <a href="./meta.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Tournament Meta</a>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="dl30-live-pill" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">Loading DL30…</span>
+        <button id="dl30-theme-toggle" type="button" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-mono">☀ Light</button>
+      </div>
+    </div>
+  </nav>
+
+
+  <div class="max-w-[1440px] mx-auto px-2.5 sm:px-4 py-2 space-y-2 min-w-0">
+
+    <!-- ROW 1: COMPACT CONTROLS HEADER -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="font-bold mr-1 text-[var(--primary)]">DL30 Draft Sim</span>
+        <select id="sel-ally" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold" title="Coach View Team"></select>
+        <button id="btn-swap-teams" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]" title="Swap Teams">⇄</button>
+        <select id="sel-opp" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-semibold" title="Opponent Team"></select>
+        <select id="sel-fp" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="ally">Coach: 1st Pick</option>
+          <option value="opp">Opp: 1st Pick</option>
+        </select>
+        <select id="sel-side" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="radiant">Radiant</option>
+          <option value="dire">Dire</option>
+        </select>
+      </div>
+      <div class="flex flex-wrap items-center gap-1">
+        <button id="btn-timer-toggle" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] font-mono">Timer: OFF</button>
+        <button id="btn-timer-pause" class="hidden px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">Pause</button>
+        <button id="btn-undo" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] disabled:opacity-35">↶ Undo</button>
+        <button id="btn-redo" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] disabled:opacity-35">↷ Redo</button>
+        <button id="btn-reset" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--error)]/60 text-[var(--error)] hover:bg-[var(--error)]/10">Reset</button>
+      </div>
+    </header>
+
+    <!-- ROW 2: ULTRA-COMPACT BROADCAST DRAFT BAR -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-2 space-y-1.5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 items-center">
+        <!-- Ally Side (5 cols) -->
+        <div class="lg:col-span-5 space-y-1 min-w-0">
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="ally-board-title" class="font-bold text-[var(--primary)] truncate"></span>
+              <span id="ally-side-badge" class="px-1 rounded bg-[var(--background)] border border-[var(--border)] capitalize text-[var(--muted-foreground)]"></span>
+            </div>
+            <span id="ally-reserve-badge" class="hidden font-mono text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="ally-picks-row" class="flex items-center gap-1 overflow-x-auto"></div>
+          <div id="ally-bans-row" class="flex items-center gap-1 overflow-x-auto"></div>
+        </div>
+
+        <!-- Center Turn Indicator (2 cols) -->
+        <div class="lg:col-span-2 flex flex-col items-center justify-center text-center gap-1 py-1 border-y lg:border-y-0 lg:border-x border-[var(--border)] px-1.5">
+          <div id="turn-banner" class="flex flex-col items-center gap-0.5 text-xs"></div>
+          <div id="step-strip" class="flex items-center justify-center flex-wrap gap-0.5 w-full"></div>
+        </div>
+
+        <!-- Opponent Side (5 cols) -->
+        <div class="lg:col-span-5 space-y-1 min-w-0">
+          <div class="flex items-center justify-between text-xs">
+            <span id="opp-reserve-badge" class="hidden font-mono text-[var(--muted-foreground)]"></span>
+            <div class="flex items-center gap-1.5 ml-auto min-w-0">
+              <span id="opp-side-badge" class="px-1 rounded bg-[var(--background)] border border-[var(--border)] capitalize text-[var(--muted-foreground)]"></span>
+              <span id="opp-board-title" class="font-bold truncate"></span>
+            </div>
+          </div>
+          <div id="opp-picks-row" class="flex items-center lg:justify-end gap-1 overflow-x-auto"></div>
+          <div id="opp-bans-row" class="flex items-center lg:justify-end gap-1 overflow-x-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 3: PHASE SUGGESTIONS (6) + STAGING / CONFIRM BAR -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-2 items-stretch">
+      <!-- 6 Smart Suggestions for Current Phase (7 cols, 2x3 grid) -->
+      <div class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-2 space-y-1.5 min-w-0">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="sugg-title" class="font-semibold text-[var(--primary)] truncate"></span>
+            <div id="sugg-mode-toggle" class="hidden"></div>
+          </div>
+          <span id="sugg-hint" class="text-[var(--muted-foreground)] shrink-0">Hover for combos • Click to stage</span>
+        </div>
+        <div id="suggestions-row" class="grid grid-cols-1 sm:grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <!-- Staged Hero Preview & Confirm Action (5 cols) -->
+      <div id="staging-bar" class="xl:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-2 flex flex-col justify-center min-w-0"></div>
+    </section>
+
+    <!-- ROW 4: MAIN WORKSPACE -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-2.5 items-start">
+
+      <!-- LEFT: SWITCHABLE HERO GRID / PLAYER HERO POOLS (7 cols) -->
+      <section class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 space-y-2 min-w-0">
+        <!-- Mode Tabs + Search -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs pb-1.5 border-b border-[var(--border)]">
+          <div class="flex flex-wrap items-center gap-1">
+            <button id="tab-left-pools" class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-semibold" data-ltab="pools" data-active="true">GL &amp; RISE Pools</button>
+            <button id="tab-left-grid" class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-semibold" data-ltab="grid" data-active="false">Hero Grid (127)</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="hero-search" type="text" placeholder="Search hero (/)"
+              class="w-32 sm:w-40 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+            <span id="grid-hover-name" class="font-medium text-[var(--muted-foreground)] truncate max-w-[125px] hidden sm:inline">Hover portrait</span>
+          </div>
+        </div>
+
+        <!-- VIEW B: DENSE 127-HERO PORTRAIT GRID -->
+        <div id="left-view-grid" class="hidden space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+            <div class="flex flex-wrap items-center gap-1">
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-gfilter="all" data-active="true">All</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-gfilter="opp_threats" data-active="false">Enemy</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-gfilter="ally_pool" data-active="false">Ours</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-gfilter="counters" data-active="false">Counters</button>
+              <select id="attr-filter" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                <option value="all">Attr</option>
+                <option value="str">STR</option>
+                <option value="agi">AGI</option>
+                <option value="int">INT</option>
+                <option value="all_attr">UNI</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2.5 text-[var(--muted-foreground)]">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[var(--error)] inline-block"></span>Enemy</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[var(--primary)] inline-block"></span>Ours</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[var(--success)] inline-block"></span>Counter</span>
+              <span id="grid-count-label" class="font-mono"></span>
+            </div>
+          </div>
+          <div id="hero-grid" class="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-1"></div>
+        </div>
+
+        <!-- VIEW A (DEFAULT): COMPACT COMBINED PLAYER POOLS (OUR TEAM + OPPONENT SIDE-BY-SIDE) -->
+        <div id="left-view-pools" class="space-y-1.5">
+          <div id="player-pools-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: COMPACT COACH INTEL PANEL (5 cols) -->
+      <aside class="xl:col-span-5 space-y-2 min-w-0">
+
+        <!-- 1. COMPACT ROLE PRESSURE (P1-P5) -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold">Role Pressure (P1–P5)</span>
+            <span class="text-[var(--muted-foreground)]">Hover for pool • Click to open</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div id="role-pressure-opp" class="space-y-1"></div>
+            <div id="role-pressure-ally" class="space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- 2. LIVE COMBOS (DUOS & TRIOS) -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-1 text-xs">
+            <span class="font-bold">Duos &amp; Trios Preview</span>
+            <div class="flex items-center gap-1">
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-cview="both" data-active="true">Both</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-cview="opp" data-active="false">Enemy</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-cview="ally" data-active="false">Ours</button>
+            </div>
+          </div>
+          <div id="combos-live-panel" class="min-w-0"></div>
+        </div>
+
+        <!-- 3. AVAILABLE THREATS & COUNTERS -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
+            <div class="flex items-center gap-1">
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-tview="threats" data-active="true">Enemy Threats</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-tview="counters" data-active="false">Counters vs Enemy</button>
+            </div>
+            <label class="flex items-center gap-1 text-[var(--muted-foreground)] cursor-pointer">
+              <input id="chk-open-roles" type="checkbox" checked class="accent-[var(--primary)]" />
+              Open roles
+            </label>
+          </div>
+          <div id="threats-live-panel" class="space-y-1 max-h-[180px] overflow-y-auto pr-0.5"></div>
+        </div>
+
+      </aside>
+    </div>
+
+  </div>
+
+  <!-- FLOATING RICH COACH POPOVER (SHOWS EXACT COMBOS / PLAYER POOLS ON HOVER) -->
+  <div id="coach-popover" class="fixed z-50 hidden pointer-events-none bg-[var(--card)] border border-[var(--primary)] rounded-lg shadow-2xl p-2.5 text-xs w-[320px] max-w-[92vw] space-y-1.5"></div>
+
+  <!-- INTERACTIVE FLEX ROLE EDITOR POPOVER (CLICK P#/FLEX BADGE ON BOARD) -->
+  <div id="role-editor-popover" class="fixed z-50 hidden bg-[var(--card)] border-2 border-[var(--warning)] rounded-lg shadow-2xl p-2 text-xs space-y-1.5"></div>
+
+  <script>
+    let SIM_DATA = { all_heroes: [], teams: {} };
+    let HERO_ICONS = {};
+    // Patch 7.42 Captain's Mode 24-step sequence
+    const CM_SEQUENCE = [
+      { o:1,  p:1, t:'B', who:'F' }, { o:2,  p:1, t:'B', who:'F' },
+      { o:3,  p:1, t:'B', who:'S' }, { o:4,  p:1, t:'B', who:'S' },
+      { o:5,  p:1, t:'B', who:'F' }, { o:6,  p:1, t:'B', who:'S' },
+      { o:7,  p:1, t:'B', who:'S' },
+      { o:8,  p:1, t:'P', who:'F' }, { o:9,  p:1, t:'P', who:'S' },
+      { o:10, p:2, t:'B', who:'F' }, { o:11, p:2, t:'B', who:'F' },
+      { o:12, p:2, t:'B', who:'S' },
+      { o:13, p:2, t:'P', who:'S' }, { o:14, p:2, t:'P', who:'F' },
+      { o:15, p:2, t:'P', who:'F' }, { o:16, p:2, t:'P', who:'S' },
+      { o:17, p:2, t:'P', who:'S' }, { o:18, p:2, t:'P', who:'F' },
+      { o:19, p:3, t:'B', who:'F' }, { o:20, p:3, t:'B', who:'S' },
+      { o:21, p:3, t:'B', who:'F' }, { o:22, p:3, t:'B', who:'S' },
+      { o:23, p:3, t:'P', who:'F' }, { o:24, p:3, t:'P', who:'S' },
+    ];
+
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const fmtClock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const heroImg = (name, cls = 'w-10 h-6 rounded object-cover shrink-0', isBan = false) => {
+      const src = HERO_ICONS[name];
+      if (!src) return `<span class="${cls} inline-flex items-center justify-center bg-[var(--background)] border border-[var(--border)] text-xs font-mono">${esc((name||'??').slice(0,2))}</span>`;
+      return `<img src="${src}" alt="${esc(name)}" class="${cls} ${isBan ? 'ban-portrait' : ''}" />`;
+    };
+
+    const state = {
+      allyId: 'gamerlegion', oppId: 'rise',
+      fpSide: 'ally', allyMapSide: 'radiant',
+      history: [], redoStack: [],
+      staged: [], // array of { hero, roles } (0, 1, or 2 items on double-turns)
+      addingSecond: false,
+      suggMode: 'single', // 'single' | 'duo' | 'mix' (applies on consecutive double-turns)
+      editingPickOrder: null,
+      leftTab: 'pools', // 'pools' (combined GL & RISE default) | 'grid'
+      highlightPoolPos: 0, highlightPoolSide: null,
+      gridFilter: 'all', attrFilter: 'all', search: '',
+      comboView: 'both', threatView: 'threats', openRolesOnly: true,
+      timerOn: false, timerPaused: false, turnSecs: 30, reserve: { ally: 130, opp: 130 },
+    };
+
+    const getAlly = () => SIM_DATA.teams[state.allyId];
+    const getOpp = () => SIM_DATA.teams[state.oppId];
+    const getTeamObj = side => side === 'ally' ? getAlly() : getOpp();
+
+    function getCurrentStep() {
+      if (state.history.length >= 24) return null;
+      const spec = CM_SEQUENCE[state.history.length];
+      const side = (spec.who === 'F') ? state.fpSide : (state.fpSide === 'ally' ? 'opp' : 'ally');
+      return { ...spec, side };
+    }
+
+    function getTurnSteps() {
+      const s0 = getCurrentStep();
+      return s0 ? [s0] : [];
+    }
+    const isDoubleTurn = () => getTurnSteps().length === 2;
+    const getStagedHeroSet = () => new Set(state.staged.map(x => x.hero));
+    const clearStagedState = () => { state.staged = []; state.addingSecond = false; };
+
+    const getUsedHeroes = () => new Set(state.history.map(a => a.hero));
+    const getPickedBySide = side => state.history.filter(a => a.side === side && a.t === 'P');
+    const getBannedBySide = side => state.history.filter(a => a.side === side && a.t === 'B');
+
+    function getHeroRoles(teamObj, hero) {
+      const st = teamObj.heroes[hero];
+      if (!st || !st.pos) return [];
+      return Object.entries(st.pos).map(([p, c]) => ({ p: Number(p), c })).sort((a, b) => b.c - a.c);
+    }
+
+    function fmtRolesBadge(roles) {
+      const sorted = [...new Set(roles)].sort((a, b) => a - b);
+      if (!sorted.length) return 'P?';
+      if (sorted.length === 1) return `P${sorted[0]}`;
+      return `F ${sorted.join('/')}`;
+    }
+
+    // ==================== EXACT FLEX ROLE BIPARTITE MATCHING (N <= 5) ====================
+    function solveRoleAssignments(picksList) {
+      const n = picksList.length;
+      const solutions = [];
+      const cur = new Array(n);
+      const usedMask = new Array(6).fill(false);
+
+      function bt(i) {
+        if (i === n) { solutions.push(cur.slice()); return; }
+        const allowed = (picksList[i].roles && picksList[i].roles.length) ? picksList[i].roles : [1, 2, 3, 4, 5];
+        for (const p of allowed) {
+          if (!usedMask[p]) {
+            usedMask[p] = true;
+            cur[i] = p;
+            bt(i + 1);
+            usedMask[p] = false;
+          }
+        }
+      }
+      bt(0);
+
+      const effectiveByHero = new Map();
+      const roleState = {};
+      for (let p = 1; p <= 5; p++) {
+        roleState[p] = { locked: null, flexLocked: false, alwaysFilled: false, flexCandidates: [] };
+      }
+
+      if (solutions.length === 0) {
+        // Fallback if user manually over-constrained picks
+        picksList.forEach(a => effectiveByHero.set(a.hero, (a.roles && a.roles.length) ? [...a.roles].sort((x,y)=>x-y) : [1,2,3,4,5]));
+        const openPositions = new Set([1, 2, 3, 4, 5]);
+        picksList.forEach(a => {
+          if (a.roles && a.roles.length === 1) {
+            const p = a.roles[0];
+            roleState[p].locked = a;
+            roleState[p].alwaysFilled = true;
+            openPositions.delete(p);
+          }
+        });
+        return { hasValid: false, effectiveByHero, roleState, openPositions };
+      }
+
+      const solCount = solutions.length;
+      for (let i = 0; i < n; i++) {
+        const s = new Set();
+        for (const sol of solutions) s.add(sol[i]);
+        effectiveByHero.set(picksList[i].hero, [...s].sort((a, b) => a - b));
+      }
+
+      const openPositions = new Set();
+      for (let p = 1; p <= 5; p++) {
+        let filledCount = 0;
+        const heroSet = new Set();
+        for (const sol of solutions) {
+          const idx = sol.indexOf(p);
+          if (idx !== -1) {
+            filledCount++;
+            heroSet.add(picksList[idx]);
+          }
+        }
+        const candidates = [...heroSet];
+        if (filledCount === solCount) {
+          roleState[p].alwaysFilled = true;
+          if (candidates.length === 1) roleState[p].locked = candidates[0];
+          else { roleState[p].flexLocked = true; roleState[p].flexCandidates = candidates; }
+        } else {
+          openPositions.add(p);
+          if (candidates.length > 0) roleState[p].flexCandidates = candidates;
+        }
+      }
+      return { hasValid: true, effectiveByHero, roleState, openPositions };
+    }
+
+    function hasAnyValidAssignment(itemsWithRoles) {
+      const n = itemsWithRoles.length;
+      if (n > 5) return false;
+      const usedMask = new Array(6).fill(false);
+      function bt(i) {
+        if (i === n) return true;
+        for (const p of itemsWithRoles[i].roles) {
+          if (!usedMask[p]) {
+            usedMask[p] = true;
+            if (bt(i + 1)) return true;
+            usedMask[p] = false;
+          }
+        }
+        return false;
+      }
+      return bt(0);
+    }
+
+    // Can a team with `sidePicks` still complete `comboItems` ({p, h}[])?
+    function canFitCombo(sidePicks, comboItems) {
+      const byHero = new Map();
+      sidePicks.forEach(a => byHero.set(a.hero, a));
+      const reqByHero = new Map();
+      for (const it of comboItems) reqByHero.set(it.h, it.p);
+
+      const augmented = [];
+      for (const a of sidePicks) {
+        if (reqByHero.has(a.hero)) {
+          const reqPos = reqByHero.get(a.hero);
+          if (!a.roles.includes(reqPos)) return false;
+          augmented.push({ hero: a.hero, roles: [reqPos] });
+        } else {
+          augmented.push({ hero: a.hero, roles: a.roles });
+        }
+      }
+      for (const it of comboItems) {
+        if (!byHero.has(it.h)) {
+          augmented.push({ hero: it.h, roles: [it.p] });
+        }
+      }
+      return hasAnyValidAssignment(augmented);
+    }
+
+    function getFilledPositions(side) {
+      const { openPositions } = solveRoleAssignments(getPickedBySide(side));
+      const filled = new Set();
+      for (let p = 1; p <= 5; p++) if (!openPositions.has(p)) filled.add(p);
+      return filled;
+    }
+
+    function inferDefaultRoles(teamObj, hero, side) {
+      const { openPositions } = solveRoleAssignments(getPickedBySide(side));
+      const hist = getHeroRoles(teamObj, hero);
+      const openHist = hist.filter(r => openPositions.has(r.p)).map(r => r.p);
+      if (openHist.length) return [...new Set(openHist)].sort((a, b) => a - b);
+      if (hist.length) return [hist[0].p];
+      const firstOpen = [1, 2, 3, 4, 5].find(p => openPositions.has(p));
+      return [firstOpen || 1];
+    }
+
+    function threatScore(teamObj, hero) {
+      const st = teamObj.heroes[hero];
+      if (!st) return 0;
+      const g = Math.max(1, teamObj.games);
+      const pickRate = st.pn / g;
+      const wr = st.pn ? (st.pw / st.pn) : 0.5;
+      const banRate = st.ob / g;
+      const p1Bonus = (st.p1 / g) * 0.6;
+      return (pickRate * 1.8) + (banRate * 1.4) + (st.pn >= 2 ? wr * 0.9 : 0) + p1Bonus;
+    }
+
+    // ==================== FLOATING COACH POPOVER ====================
+    const popoverEl = document.getElementById('coach-popover');
+    function showPopover(anchorEl, html) {
+      if (!html) return;
+      popoverEl.innerHTML = html;
+      popoverEl.classList.remove('hidden');
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = popoverEl.offsetWidth || 320;
+      const ph = popoverEl.offsetHeight || 160;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      let left = rect.left;
+      if (left + pw > vw - 10) left = Math.max(10, vw - pw - 10);
+      let top = rect.bottom + 6;
+      if (top + ph > vh - 10) top = Math.max(10, rect.top - ph - 6);
+      popoverEl.style.left = `${left}px`;
+      popoverEl.style.top = `${top}px`;
+    }
+    function hidePopover() {
+      popoverEl.classList.add('hidden');
+    }
+
+    // Helper: sort combos by active first, then win rate, then games played
+    function sortImpactCombos(list) {
+      return list.slice().sort((a, b) =>
+        (Number(b.isActive) - Number(a.isActive)) ||
+        ((b.w / Math.max(1, b.n)) - (a.w / Math.max(1, a.n))) ||
+        (b.n - a.n) || (b.w - a.w)
+      );
+    }
+
+    // Helper: render a compact list of full combos (with portraits, P#, W-L) inside a popover
+    function renderPopoverComboRows(combos, focusHero, headerLabel, accentClass) {
+      if (!combos.length) return '';
+      const sorted = sortImpactCombos(combos);
+      return `
+        <div class="space-y-1">
+          <div class="font-semibold ${accentClass}">${esc(headerLabel)} (${sorted.length})</div>
+          <div class="space-y-1">
+            ${sorted.slice(0, 10).map(c => {
+              const wr = Math.round((c.w / Math.max(1, c.n)) * 100);
+              const wrCls = wr >= 60 ? 'text-[var(--success)]' : (wr <= 40 ? 'text-[var(--error)]' : 'text-[var(--muted-foreground)]');
+              return `
+                <div class="flex items-center justify-between gap-1.5 px-1.5 py-1 rounded bg-[var(--background)] border ${c.isActive ? 'border-[var(--warning)]' : 'border-[var(--border)]'}">
+                  <div class="flex items-center gap-1 flex-wrap min-w-0">
+                    ${c.items.map(it => {
+                      const isFocus = Array.isArray(focusHero) ? focusHero.includes(it.h) : (focusHero instanceof Set ? focusHero.has(it.h) : it.h === focusHero);
+                      return `<span class="inline-flex items-center gap-1 ${isFocus ? 'font-bold' : ''}">
+                        <span class="relative inline-block w-8 h-4 rounded overflow-hidden border ${isFocus ? 'border-[var(--warning)]' : 'border-[var(--border)]'} shrink-0">
+                          ${heroImg(it.h, 'w-full h-full object-cover', false)}
+                        </span>
+                        <span class="truncate max-w-[72px]">${esc(it.h.split(' ')[0])}</span>
+                        <span class="font-mono text-[var(--muted-foreground)]">P${it.p}</span>
+                      </span>`;
+                    }).join('<span class="text-[var(--muted-foreground)]">+</span>')}
+                  </div>
+                  <span class="font-mono shrink-0 ${wrCls}">${c.w}-${c.l}</span>
+                </div>`;
+            }).join('')}
+            ${sorted.length > 10 ? `<div class="text-[var(--muted-foreground)] font-mono">+${sorted.length - 10} more combos</div>` : ''}
+          </div>
+        </div>`;
+    }
+
+    // Helper: render compact inline partner icon pills (e.g. for WW ban: [AW 2-0] [Slardar 2-0] [WR 1-2])
+    function renderPartnerChips(combos, focusHero, maxChips = 3, showRecord = true) {
+      const sorted = sortImpactCombos(combos);
+      const shown = sorted.slice(0, maxChips);
+      const rest = sorted.length - shown.length;
+      const chips = shown.map(c => {
+        const isFoc = hName => Array.isArray(focusHero) ? focusHero.includes(hName) : (focusHero instanceof Set ? focusHero.has(hName) : hName === focusHero);
+        const partners = c.items.filter(it => !isFoc(it.h));
+        const chipItems = partners.length ? partners : c.items;
+        const wr = Math.round((c.w / Math.max(1, c.n)) * 100);
+        const recCls = wr >= 60 ? 'text-[var(--success)]' : (wr <= 40 ? 'text-[var(--error)]' : 'text-[var(--muted-foreground)]');
+        const imgs = chipItems.map(p => `
+          <span class="relative inline-block w-7 h-4 rounded overflow-hidden border border-[var(--border)] shrink-0">
+            ${heroImg(p.h, 'w-full h-full object-cover', false)}
+          </span>`).join('');
+        return `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--background)] border ${c.isActive ? 'border-[var(--warning)]' : 'border-[var(--border)]'} shrink-0">${imgs}${showRecord ? `<span class="font-mono ${recCls}">${c.w}-${c.l}</span>` : ''}</span>`;
+      }).join('');
+      const more = rest > 0 ? `<span class="px-1 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[var(--muted-foreground)] shrink-0">+${rest}</span>` : '';
+      return chips + more;
+    }
+
+    // ==================== COMBO & ROLE ENGINES (FLEX + FEASIBILITY AWARE) ====================
+    function evaluateCombos(side, previewAction) {
+      const teamObj = getTeamObj(side);
+      const allCombos = [
+        ...teamObj.duos.map(c => ({ ...c, size: 2 })),
+        ...teamObj.trios.map(c => ({ ...c, size: 3 })),
+      ];
+      const used = getUsedHeroes();
+      const sidePicks = getPickedBySide(side);
+      const remPicks = Math.max(0, 5 - sidePicks.length);
+      const pickedMap = new Map();
+      sidePicks.forEach(a => pickedMap.set(a.hero, a));
+
+      return allCombos.map(c => {
+        let curPicked = 0, takenByOther = false;
+        const missing = [];
+        c.items.forEach(it => {
+          if (pickedMap.has(it.h)) curPicked++;
+          else if (used.has(it.h)) takenByOther = true;
+          else missing.push(it);
+        });
+
+        let curBroken = false, brokenReason = '';
+        if (takenByOther) {
+          curBroken = true; brokenReason = 'TAKEN';
+        } else if (missing.length > remPicks) {
+          curBroken = true; brokenReason = 'NO SLOTS';
+        } else if (!canFitCombo(sidePicks, c.items)) {
+          curBroken = true; brokenReason = 'ROLE FULL';
+        }
+
+        const isCompleted = !curBroken && curPicked === c.size;
+        const isActive = !curBroken && curPicked > 0 && curPicked < c.size;
+
+        const pList = Array.isArray(previewAction) ? previewAction : (previewAction ? [previewAction] : []);
+        let previewTag = null;
+        if (pList.length && !curBroken && !isCompleted) {
+          const p0 = pList[0];
+          const pHeroes = new Set(pList.map(a => a.hero));
+          const addedMatches = missing.filter(it => pHeroes.has(it.h)).length;
+          if (p0.t === 'P' && p0.side === side) {
+            const nextPicks = [...sidePicks, ...pList.map(a => ({ hero: a.hero, roles: a.roles || [1,2,3,4,5] }))];
+            const nextRem = Math.max(0, 5 - nextPicks.length);
+            if (addedMatches > 0) {
+              const nextMissingCount = missing.length - addedMatches;
+              if (nextMissingCount <= nextRem && canFitCombo(nextPicks, c.items)) {
+                previewTag = (curPicked + addedMatches === c.size) ? 'completes' : (side === 'ally' ? 'unlocks' : 'activates');
+              } else {
+                previewTag = 'closes';
+              }
+            } else {
+              if (missing.length > nextRem || !canFitCombo(nextPicks, c.items)) {
+                previewTag = 'closes';
+              }
+            }
+          } else if (addedMatches > 0) {
+            previewTag = 'breaks';
+          }
+        }
+        return { ...c, curPicked, curBroken, brokenReason, isCompleted, isActive, missing, previewTag };
+      }).sort((a, b) => {
+        const rank = x => {
+          if (x.previewTag === 'completes') return 0;
+          if (x.previewTag === 'breaks' && x.isActive) return 1;
+          if (x.previewTag === 'activates') return 2;
+          if (x.previewTag === 'breaks') return 3;
+          if (x.previewTag === 'unlocks') return 4;
+          if (x.previewTag === 'closes') return 5;
+          if (x.isActive) return 6;
+          if (x.isCompleted) return 7;
+          if (!x.curBroken) return 8;
+          return 9;
+        };
+        return rank(a) - rank(b) || ((b.w / Math.max(1, b.n)) - (a.w / Math.max(1, a.n))) || (b.n - a.n);
+      });
+    }
+
+    function getRolePools(side, previewAction) {
+      const teamObj = getTeamObj(side);
+      const used = getUsedHeroes();
+      const sidePicks = getPickedBySide(side);
+      const { roleState } = solveRoleAssignments(sidePicks);
+
+      return [1, 2, 3, 4, 5].map(pos => {
+        const player = teamObj.roster[pos - 1] || `Pos ${pos}`;
+        const rs = roleState[pos];
+        const locked = rs.locked;
+        const flexLocked = rs.flexLocked;
+        const alwaysFilled = rs.alwaysFilled;
+        const flexCandidates = rs.flexCandidates;
+        const poolEntries = (teamObj.pools && teamObj.pools[String(pos)]) ? teamObj.pools[String(pos)] : [];
+        const availEntries = poolEntries.filter(e => !used.has(e.h));
+        const avail = availEntries.map(e => e.h);
+        const pList = Array.isArray(previewAction) ? previewAction : (previewAction ? [previewAction] : []);
+        let delta = 0;
+        if (pList.length && !alwaysFilled) {
+          const p0 = pList[0];
+          if (p0.t === 'P' && p0.side === side) {
+            const matching = pList.filter(a => (a.roles || []).includes(pos));
+            if (matching.length) {
+              delta = matching.some(a => (a.roles || []).length === 1) ? 100 : 50;
+            }
+          } else {
+            const pinchedCount = pList.filter(a => avail.includes(a.hero)).length;
+            if (pinchedCount > 0) delta = -pinchedCount;
+          }
+        }
+        return { pos, player, locked, flexLocked, alwaysFilled, flexCandidates, allEntries: poolEntries, availEntries, avail, delta };
+      });
+    }
+
+    // ==================== PHASE-AWARE SUGGESTION ENGINE (SINGLE + DUO TURNS) ====================
+    function computeSuggestions(step, maxCount = 6) {
+      if (!step) return [];
+      const actingSide = step.side;
+      const otherSide = actingSide === 'ally' ? 'opp' : 'ally';
+      const acting = getTeamObj(actingSide);
+      const other = getTeamObj(otherSide);
+      const used = getUsedHeroes();
+      const actFilled = getFilledPositions(actingSide);
+      const othFilled = getFilledPositions(otherSide);
+      const actCombos = evaluateCombos(actingSide, null);
+      const othCombos = evaluateCombos(otherSide, null);
+      const othRolePools = getRolePools(otherSide, null);
+
+      const scored = [];
+      for (const meta of SIM_DATA.all_heroes) {
+        const h = meta.h;
+        if (used.has(h)) continue;
+        const actSt = acting.heroes[h];
+        const othSt = other.heroes[h];
+
+        if (step.t === 'B') {
+          if (!othSt || (othSt.pn === 0 && othSt.ob < 3)) continue;
+          const othRoles = getHeroRoles(other, h);
+          const openRoles = othRoles.filter(r => !othFilled.has(r.p));
+          const hasOpenRole = !othRoles.length || openRoles.length > 0;
+          if (!hasOpenRole && othSt.ob < 6) continue;
+
+          let score = threatScore(other, h) * 2.2;
+          if (!hasOpenRole) score *= 0.25;
+
+          const activeBroken = othCombos.filter(c => c.isActive && c.missing.some(m => m.h === h));
+          const intactBroken = othCombos.filter(c => !c.curBroken && !c.isCompleted && c.missing.some(m => m.h === h));
+          if (activeBroken.length) score += 4.5 * activeBroken.length;
+          else if (intactBroken.length) score += 0.65 * intactBroken.length;
+
+          const g = Math.max(1, other.games);
+          if (step.p === 1) {
+            score += (othSt.p1 / g) * 3.5 + (othSt.ob / g) * 1.6;
+            if (othSt.pn >= 2 && othSt.pl === 0) score += 1.4;
+          } else if (step.p === 2) {
+            const pinched = othRolePools.find(r => !r.alwaysFilled && r.avail.includes(h) && r.avail.length <= 3);
+            if (pinched) score += 1.5;
+          } else {
+            score += (othSt.p3 / g) * 4.0;
+            const lastOpen = othRolePools.filter(r => !r.alwaysFilled);
+            if (lastOpen.length === 1 && lastOpen[0].avail.includes(h)) score += 2.5;
+          }
+
+          let reason = '', comboList = [], comboKind = '';
+          if (activeBroken.length) { reason = 'Breaks active'; comboList = activeBroken; comboKind = 'breaks'; }
+          else if (intactBroken.length >= 2) { reason = `Denies +`; comboList = intactBroken; comboKind = 'breaks'; }
+          else if (step.p === 1 && othSt.p1 >= 2) reason = `P1 opener (${othSt.p1}×)`;
+          else if (step.p === 3 && othSt.p3 >= 1) reason = `P3 closer`;
+          else if (othSt.pn >= 2 && othSt.pl === 0) reason = `Undefeated ${othSt.pw}–0`;
+          else if (othSt.ob >= 6) reason = `Respect-banned ${othSt.ob}×`;
+          else if (intactBroken.length) { reason = `Denies +`; comboList = intactBroken; comboKind = 'breaks'; }
+          else reason = `${other.tag} comfort`;
+
+          const recText = othSt.pn ? `${othSt.pw}-${othSt.pl}` : `${othSt.ob}b`;
+          const suggRoles = openRoles.length ? openRoles.map(r => r.p).sort((a,b)=>a-b) : (othRoles.length ? [othRoles[0].p] : []);
+          scored.push({
+            h, roles: suggRoles, pos: suggRoles[0] || 0, score, reason, recText,
+            combos: intactBroken, activeCombos: activeBroken, comboList, comboKind,
+            targetTeam: other, st: othSt, oppCounter: null
+          });
+        } else {
+          const actRoles = getHeroRoles(acting, h);
+          const openActRoles = actRoles.filter(r => !actFilled.has(r.p));
+          const isComfort = actSt && actSt.pn > 0;
+          const isCounter = othSt && othSt.vw >= 2;
+          if (!isComfort && !isCounter) continue;
+          if (isComfort && actRoles.length && !openActRoles.length) continue;
+
+          const g = Math.max(1, acting.games);
+          let score = 0;
+          if (isComfort) {
+            const wr = actSt.pw / actSt.pn;
+            score += (actSt.pn / g) * 3.0 + (actSt.pn >= 2 ? wr * 1.4 : wr * 0.5);
+          }
+
+          const completes = actCombos.filter(c => c.isActive && c.curPicked + 1 === c.size && c.missing.some(m => m.h === h));
+          const unlocks = actCombos.filter(c => !c.curBroken && !c.isCompleted && !c.isActive && c.missing.some(m => m.h === h));
+          const blocksOppActive = othCombos.filter(c => c.isActive && c.missing.some(m => m.h === h));
+
+          if (completes.length) score += 4.0 * completes.length;
+          if (unlocks.length) score += 0.85 * unlocks.length;
+          if (blocksOppActive.length) score += 2.2 * blocksOppActive.length;
+
+          if (step.p === 1) {
+            if (isComfort) score += (actSt.p1 / g) * 3.2;
+            if (openActRoles.length >= 2) score += 0.9;
+          } else if (step.p === 3) {
+            if (isComfort) score += (actSt.p3 / g) * 2.5;
+          }
+
+          if (othSt && othSt.vw >= 1) score += (othSt.vw >= 2 ? 1.5 : 0.6) * (isComfort ? 1.2 : 0.8);
+          if (othSt && othSt.pn >= 2) score += 0.6;
+
+          let reason = '', comboList = [], comboKind = '';
+          if (completes.length) { reason = 'Completes'; comboList = completes; comboKind = 'completes'; }
+          else if (blocksOppActive.length) { reason = `Steals ${other.tag}`; comboList = blocksOppActive; comboKind = 'steals'; }
+          else if (step.p === 1 && openActRoles.length >= 2 && isComfort) reason = `Flex P${openActRoles.map(r=>r.p).sort((a,b)=>a-b).join('/')}`;
+          else if (othSt && othSt.vw >= 2) reason = `Opps vs ${other.tag} ${othSt.vw}-${othSt.vl}`;
+          else if (unlocks.length && isComfort) { reason = 'Pairs w/'; comboList = unlocks; comboKind = 'unlocks'; }
+          else if (isComfort) reason = `${acting.tag} comfort`;
+          else reason = `Opps vs ${other.tag} ${othSt.vw}-${othSt.vl}`;
+
+          const recText = isComfort ? `${actSt.pw}-${actSt.pl}` : (othSt?.vw ? `opp ${othSt.vw}-${othSt.vl}` : '');
+          const chosenRoles = openActRoles.length ? openActRoles.map(r => r.p).sort((a,b)=>a-b) : inferDefaultRoles(acting, h, actingSide);
+          scored.push({
+            h, roles: chosenRoles, pos: chosenRoles[0] || 1, score, reason, recText,
+            combos: [...completes, ...unlocks], activeCombos: completes, blocksOppActive,
+            comboList, comboKind, targetTeam: acting, otherTeam: other, st: actSt, oppCounter: othSt
+          });
+        }
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      if (step.t === 'P' && maxCount <= 8) {
+        const picked = [];
+        const seenPos = new Set();
+        for (const item of scored) {
+          if (picked.length < maxCount && !seenPos.has(item.pos)) {
+            picked.push(item); seenPos.add(item.pos);
+          }
+        }
+        for (const item of scored) {
+          if (picked.length < maxCount && !picked.includes(item)) picked.push(item);
+        }
+        return picked;
+      }
+      return scored.slice(0, maxCount);
+    }
+
+    // Score consecutive same-type double-turns (B+B or P+P) jointly:
+    // - Double Picks: verifies joint role feasibility via bipartite solver, rewards instant completed duos/trios & non-redundant enemy steals
+    // - Double Bans: scores unique union of broken combos (avoids redundant double-bans) & rewards collapsing an enemy player's role pool
+    function computeDuoSuggestions(steps) {
+      if (!steps || steps.length !== 2) return [];
+      const [s0, s1] = steps;
+      const actingSide = s0.side;
+      const otherSide = actingSide === 'ally' ? 'opp' : 'ally';
+      const acting = getTeamObj(actingSide);
+      const other = getTeamObj(otherSide);
+      const cands = computeSuggestions(s0, 22);
+      if (cands.length < 2) return [];
+
+      const sidePicks = getPickedBySide(actingSide);
+      const baseActCombos = evaluateCombos(actingSide, null);
+      const baseOthCombos = evaluateCombos(otherSide, null);
+      const pairs = [];
+
+      for (let i = 0; i < cands.length; i++) {
+        for (let j = i + 1; j < cands.length; j++) {
+          const a = cands[i], b = cands[j];
+          const actA = { o: s0.o, p: s0.p, t: s0.t, side: actingSide, hero: a.h, roles: a.roles };
+          const actB = { o: s1.o, p: s1.p, t: s1.t, side: actingSide, hero: b.h, roles: b.roles };
+          const pairActions = [actA, actB];
+
+          if (s0.t === 'P') {
+            // Joint role feasibility check using exact bipartite solver
+            const trial = [...sidePicks, { hero: a.h, roles: a.roles.length ? a.roles : [1,2,3,4,5] }, { hero: b.h, roles: b.roles.length ? b.roles : [1,2,3,4,5] }];
+            const solved = solveRoleAssignments(trial);
+            if (!solved.hasValid) continue;
+
+            const actEval = evaluateCombos(actingSide, pairActions);
+            const othEval = evaluateCombos(otherSide, pairActions);
+            const completes = actEval.filter(c => c.previewTag === 'completes');
+            const instantDirect = completes.filter(c => c.items.some(it => it.h === a.h) && c.items.some(it => it.h === b.h));
+            const unlocks = actEval.filter(c => c.previewTag === 'unlocks' || c.previewTag === 'activates');
+            const stealsActive = othEval.filter(c => c.previewTag === 'breaks' && c.isActive);
+            const stealsAny = othEval.filter(c => c.previewTag === 'breaks');
+
+            // Score: discounted individual quality + true joint combo / steal / flex synergy
+            let score = 0.62 * (a.score + b.score);
+            score += completes.length * 5.2 + instantDirect.length * 2.2;
+            score += unlocks.length * 0.65;
+            score += stealsActive.length * 2.4 + (stealsAny.length - stealsActive.length) * 0.25;
+            if ((a.roles.length >= 2) || (b.roles.length >= 2)) score += 0.55;
+
+            const effA = solved.effectiveByHero.get(a.h) || a.roles;
+            const effB = solved.effectiveByHero.get(b.h) || b.roles;
+
+            let reason = '', comboList = [], comboKind = '';
+            if (instantDirect.length) {
+              const top = sortImpactCombos(instantDirect)[0];
+              reason = `Instant ${top.size === 3 ? 'trio' : 'duo'} (${top.w}-${top.l})`;
+              comboList = completes; comboKind = 'completes';
+            } else if (completes.length) {
+              reason = `Completes ${completes.length} combo${completes.length > 1 ? 's' : ''}`;
+              comboList = completes; comboKind = 'completes';
+            } else if (stealsActive.length) {
+              reason = `Steals ${stealsActive.length} active ${other.tag}`;
+              comboList = stealsActive; comboKind = 'steals';
+            } else if (unlocks.length) {
+              reason = `Unlocks ${unlocks.length} ${acting.tag} combo${unlocks.length > 1 ? 's' : ''}`;
+              comboList = unlocks; comboKind = 'unlocks';
+            } else {
+              reason = `${acting.tag} dual comfort`;
+            }
+
+            pairs.push({
+              a, b, rolesA: effA, rolesB: effB, score, reason,
+              completes, unlocks, stealsActive, stealsAny, comboList, comboKind,
+              pinches: [], targetTeam: acting, otherTeam: other,
+            });
+          } else {
+            // Double Ban: unique union of broken combos + true double role-pinch detection
+            const othEval = evaluateCombos(otherSide, pairActions);
+            const brokenActive = othEval.filter(c => c.previewTag === 'breaks' && c.isActive);
+            const brokenIntact = othEval.filter(c => c.previewTag === 'breaks');
+            const rolePools = getRolePools(otherSide, pairActions);
+            const dblPinches = rolePools.filter(r => !r.alwaysFilled && r.delta === -2 && (r.avail.length - 2) <= 3);
+            const anyPinches = rolePools.filter(r => !r.alwaysFilled && r.delta < 0);
+
+            // Recompute base non-combo value for A and B to avoid double-counting shared combos
+            const baseBanVal = item => {
+              const st = item.st;
+              const g = Math.max(1, other.games);
+              let v = threatScore(other, item.h) * 2.1;
+              if (s0.p === 1) v += (st.p1 / g) * 3.2 + (st.ob / g) * 1.5 + (st.pn >= 2 && st.pl === 0 ? 1.2 : 0);
+              else if (s0.p === 3) v += (st.p3 / g) * 3.5;
+              return v;
+            };
+
+            let score = baseBanVal(a) + baseBanVal(b);
+            score += brokenActive.length * 4.5 + (brokenIntact.length - brokenActive.length) * 0.72;
+            // Double role-pinch bonus: collapsing one player's comfort pool across 2 consecutive bans
+            dblPinches.forEach(r => {
+              const after = Math.max(0, r.avail.length - 2);
+              score += after <= 1 ? 3.8 : (after === 2 ? 2.6 : 1.6);
+            });
+            // Small penalty if both heroes ONLY broke the exact same single combo (redundant ban)
+            const aOnlyIntact = a.combos.length, bOnlyIntact = b.combos.length;
+            if (aOnlyIntact > 0 && bOnlyIntact > 0 && brokenIntact.length === Math.max(aOnlyIntact, bOnlyIntact)) {
+              score -= 0.7;
+            }
+
+            let reason = '', comboList = [], comboKind = '';
+            if (brokenActive.length) {
+              reason = `Breaks ${brokenActive.length} active`;
+              comboList = brokenActive; comboKind = 'breaks';
+            } else if (dblPinches.length) {
+              const topP = dblPinches.sort((x,y) => x.avail.length - y.avail.length)[0];
+              reason = `Pinches ${topP.player} P${topP.pos} (${topP.avail.length}→${Math.max(0, topP.avail.length - 2)})`;
+              comboList = brokenIntact; comboKind = 'breaks';
+            } else if (brokenIntact.length >= 2) {
+              reason = `Disables ${brokenIntact.length} ${other.tag} combos`;
+              comboList = brokenIntact; comboKind = 'breaks';
+            } else if (s0.p === 1) {
+              reason = `Top ${other.tag} P1 threats`;
+              comboList = brokenIntact; comboKind = 'breaks';
+            } else {
+              reason = `Dual ${other.tag} denial`;
+              comboList = brokenIntact; comboKind = 'breaks';
+            }
+
+            pairs.push({
+              a, b, rolesA: a.roles, rolesB: b.roles, score, reason,
+              brokenActive, brokenIntact, comboList, comboKind,
+              pinches: anyPinches, dblPinches, targetTeam: other, otherTeam: acting,
+            });
+          }
+        }
+      }
+
+      pairs.sort((x, y) => y.score - x.score);
+      // Diversity cap: each hero appears in at most 2 of the 6 suggested duos
+      const picked = [];
+      const heroCount = new Map();
+      for (const p of pairs) {
+        if (picked.length >= 6) break;
+        const ca = heroCount.get(p.a.h) || 0, cb = heroCount.get(p.b.h) || 0;
+        if (ca >= 2 || cb >= 2) continue;
+        picked.push(p);
+        heroCount.set(p.a.h, ca + 1);
+        heroCount.set(p.b.h, cb + 1);
+      }
+      for (const p of pairs) {
+        if (picked.length >= 6) break;
+        if (!picked.includes(p)) picked.push(p);
+      }
+      return picked;
+    }
+
+    // ==================== CONTROLS ====================
+    function populateTeamSelectors() {
+      const list = Object.values(SIM_DATA.teams);
+      const opts = list.map(t => `<option value="${t.id}">${esc(t.name)} (${t.games}g)</option>`).join('');
+      const sAlly = document.getElementById('sel-ally');
+      const sOpp = document.getElementById('sel-opp');
+      sAlly.innerHTML = opts; sOpp.innerHTML = opts;
+      sAlly.value = state.allyId; sOpp.value = state.oppId;
+    }
+
+    function closeRoleEditor() {
+      state.editingPickOrder = null;
+      document.getElementById('role-editor-popover').classList.add('hidden');
+    }
+
+    function openRoleEditorPopover(orderNum, anchorEl) {
+      const act = state.history.find(a => a.o === orderNum && a.t === 'P');
+      if (!act) return;
+      state.editingPickOrder = orderNum;
+      const team = getTeamObj(act.side);
+      const histRoles = getHeroRoles(team, act.hero).map(r => r.p);
+      const pop = document.getElementById('role-editor-popover');
+
+      const renderInner = () => {
+        const curRoles = act.roles || [1];
+        pop.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border)]">
+            <span class="font-bold">${esc(act.hero)} <span class="text-[var(--muted-foreground)] font-normal">(${esc(team.tag)})</span></span>
+            <button id="re-close" class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">✕</button>
+          </div>
+          <div class="text-[var(--muted-foreground)]">Toggle allowed roles (multi = Flex):</div>
+          <div class="flex items-center gap-1">
+            ${[1,2,3,4,5].map(p => {
+              const on = curRoles.includes(p);
+              const isFlex = curRoles.length > 1;
+              const isHist = histRoles.includes(p);
+              const cls = on
+                ? (isFlex ? 'bg-[var(--warning)] text-[var(--primary-foreground)] border-[var(--warning)]' : 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]')
+                : 'bg-[var(--background)] border-[var(--border)] hover:border-[var(--primary)]';
+              return `<button class="re-pos-btn px-2 py-1 rounded border font-mono font-bold ${cls}" data-rp="${p}" title="${isHist ? 'Played here historically' : 'Manual flex role'}">P${p}${isHist && !on ? '•' : ''}</button>`;
+            }).join('')}
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <button id="re-auto" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]">Auto (${histRoles.length ? 'P' + histRoles.sort((a,b)=>a-b).join('/') : 'Open'})</button>
+            <span class="font-mono text-[var(--muted-foreground)]">${fmtRolesBadge(curRoles)}</span>
+          </div>`;
+
+        pop.querySelectorAll('.re-pos-btn').forEach(btn => btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const p = Number(btn.dataset.rp);
+          const idx = act.roles.indexOf(p);
+          if (idx >= 0) {
+            if (act.roles.length > 1) act.roles.splice(idx, 1);
+          } else {
+            act.roles.push(p);
+            act.roles.sort((a, b) => a - b);
+          }
+          renderInner();
+          renderAll();
+        }));
+        document.getElementById('re-auto').addEventListener('click', ev => {
+          ev.stopPropagation();
+          act.roles = histRoles.length ? [...new Set(histRoles)].sort((a,b)=>a-b) : [1,2,3,4,5];
+          renderInner();
+          renderAll();
+        });
+        document.getElementById('re-close').addEventListener('click', ev => {
+          ev.stopPropagation();
+          closeRoleEditor();
+        });
+      };
+
+      renderInner();
+      pop.classList.remove('hidden');
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = pop.offsetWidth || 240, ph = pop.offsetHeight || 110;
+      let left = rect.left;
+      if (left + pw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - pw - 10);
+      let top = rect.bottom + 6;
+      if (top + ph > window.innerHeight - 10) top = Math.max(10, rect.top - ph - 6);
+      pop.style.left = `${left}px`;
+      pop.style.top = `${top}px`;
+    }
+
+    document.addEventListener('click', e => {
+      if (state.editingPickOrder === null) return;
+      const pop = document.getElementById('role-editor-popover');
+      if (!pop.contains(e.target) && !e.target.closest('.pos-cycle-btn')) closeRoleEditor();
+    });
+
+    function resetDraft() {
+      state.history = []; state.redoStack = [];
+      clearStagedState();
+      state.turnSecs = 30; state.reserve = { ally: 130, opp: 130 };
+      hidePopover(); closeRoleEditor();
+      renderAll();
+    }
+
+    function setLeftTab(tab, flashPos = 0, flashSide = null) {
+      state.leftTab = tab;
+      state.highlightPoolPos = flashPos;
+      state.highlightPoolSide = flashSide;
+      document.querySelectorAll('.pill-btn[data-ltab]').forEach(b => b.dataset.active = (b.dataset.ltab === tab));
+      document.getElementById('left-view-grid').classList.toggle('hidden', tab !== 'grid');
+      document.getElementById('left-view-pools').classList.toggle('hidden', tab === 'grid');
+      if (tab === 'grid') renderHeroGrid();
+      else renderPlayerPools();
+    }
+
+    document.getElementById('sel-ally').addEventListener('change', e => {
+      if (e.target.value === state.oppId) state.oppId = state.allyId;
+      state.allyId = e.target.value; document.getElementById('sel-opp').value = state.oppId; resetDraft();
+    });
+    document.getElementById('sel-opp').addEventListener('change', e => {
+      if (e.target.value === state.allyId) state.allyId = state.oppId;
+      state.oppId = e.target.value; document.getElementById('sel-ally').value = state.allyId; resetDraft();
+    });
+    document.getElementById('btn-swap-teams').addEventListener('click', () => {
+      [state.allyId, state.oppId] = [state.oppId, state.allyId];
+      document.getElementById('sel-ally').value = state.allyId;
+      document.getElementById('sel-opp').value = state.oppId;
+      resetDraft();
+    });
+    document.getElementById('sel-fp').addEventListener('change', e => { state.fpSide = e.target.value; resetDraft(); });
+    document.getElementById('sel-side').addEventListener('change', e => { state.allyMapSide = e.target.value; renderAll(); });
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      if (!state.history.length) return;
+      state.redoStack.push(state.history.pop());
+      clearStagedState(); state.turnSecs = 30; hidePopover(); closeRoleEditor(); renderAll();
+    });
+    document.getElementById('btn-redo').addEventListener('click', () => {
+      if (!state.redoStack.length) return;
+      state.history.push(state.redoStack.pop());
+      clearStagedState(); state.turnSecs = 30; hidePopover(); closeRoleEditor(); renderAll();
+    });
+    document.getElementById('btn-reset').addEventListener('click', resetDraft);
+
+    document.getElementById('btn-timer-toggle').addEventListener('click', e => {
+      state.timerOn = !state.timerOn; state.timerPaused = false;
+      e.target.textContent = state.timerOn ? 'Timer: ON' : 'Timer: OFF';
+      document.getElementById('btn-timer-pause').classList.toggle('hidden', !state.timerOn);
+      renderBoard();
+    });
+    document.getElementById('btn-timer-pause').addEventListener('click', e => {
+      state.timerPaused = !state.timerPaused; e.target.textContent = state.timerPaused ? 'Resume' : 'Pause';
+    });
+
+    setInterval(() => {
+      if (!state.timerOn || state.timerPaused) return;
+      const step = getCurrentStep();
+      if (!step) return;
+      if (state.turnSecs > 0) state.turnSecs--;
+      else if (state.reserve[step.side] > 0) state.reserve[step.side]--;
+      const el = document.getElementById('live-clock');
+      if (el) el.textContent = state.turnSecs > 0 ? `${state.turnSecs}s` : `R ${fmtClock(state.reserve[step.side])}`;
+      document.getElementById('ally-reserve-badge').textContent = `Res ${fmtClock(state.reserve.ally)}`;
+      document.getElementById('opp-reserve-badge').textContent = `Res ${fmtClock(state.reserve.opp)}`;
+    }, 1000);
+
+    function resolveRolesForStage(step, heroName, forcedRoles) {
+      if (step.t !== 'P') return [];
+      if (Array.isArray(forcedRoles) && forcedRoles.length) return [...new Set(forcedRoles)].sort((a, b) => a - b);
+      if (typeof forcedRoles === 'number' && forcedRoles > 0) return [forcedRoles];
+      return inferDefaultRoles(getTeamObj(step.side), heroName, step.side);
+    }
+
+    function stageHero(heroName, forcedRoles = null, appendAsSecond = false) {
+      const steps = getTurnSteps();
+      if (!steps.length || getUsedHeroes().has(heroName)) return;
+      const step = steps[0];
+      const roles = resolveRolesForStage(step, heroName, forcedRoles);
+      const wantAppend = (appendAsSecond || state.addingSecond) && steps.length === 2 && state.staged.length === 1;
+      if (wantAppend) {
+        if (state.staged[0].hero === heroName) return;
+        state.staged = [state.staged[0], { hero: heroName, roles }];
+        state.addingSecond = false;
+      } else {
+        state.staged = [{ hero: heroName, roles }];
+        state.addingSecond = false;
+      }
+      hidePopover(); closeRoleEditor();
+      renderAll();
+    }
+
+    function stageDuo(heroA, rolesA, heroB, rolesB) {
+      const steps = getTurnSteps();
+      const used = getUsedHeroes();
+      if (steps.length !== 2 || !heroA || !heroB || heroA === heroB || used.has(heroA) || used.has(heroB)) return;
+      const step = steps[0];
+      state.staged = [
+        { hero: heroA, roles: resolveRolesForStage(step, heroA, rolesA) },
+        { hero: heroB, roles: resolveRolesForStage(step, heroB, rolesB) },
+      ];
+      state.addingSecond = false;
+      hidePopover(); closeRoleEditor();
+      renderAll();
+    }
+
+    function confirmStaged() {
+      const steps = getTurnSteps();
+      const used = getUsedHeroes();
+      if (!steps.length || !state.staged.length) return;
+      const toCommit = state.staged.slice(0, steps.length);
+      for (const item of toCommit) {
+        if (!item.hero || used.has(item.hero)) return;
+      }
+      toCommit.forEach((item, idx) => {
+        const st = steps[idx];
+        const roles = st.t === 'P' ? (item.roles.length ? [...item.roles].sort((a,b)=>a-b) : [1]) : [];
+        state.history.push({ o: st.o, p: st.p, t: st.t, side: st.side, hero: item.hero, roles });
+      });
+      state.redoStack = []; clearStagedState(); state.turnSecs = 30;
+      hidePopover(); closeRoleEditor();
+      renderAll();
+    }
+
+    document.querySelectorAll('.sugg-mode-btn').forEach(btn => btn.addEventListener('click', () => {
+      state.suggMode = btn.dataset.smode;
+      renderSuggestions();
+    }));
+
+    document.addEventListener('keydown', e => {
+      if (e.key === '/' && document.activeElement !== document.getElementById('hero-search')) {
+        e.preventDefault();
+        if (state.leftTab !== 'grid') setLeftTab('grid');
+        document.getElementById('hero-search').focus();
+      } else if (e.key === 'Escape') {
+        if (state.editingPickOrder !== null) closeRoleEditor();
+        else if (state.staged.length) { clearStagedState(); hidePopover(); renderAll(); }
+      } else if (e.key === 'Enter' && state.staged.length) {
+        e.preventDefault(); confirmStaged();
+      }
+    });
+
+    document.querySelectorAll('.pill-btn[data-ltab]').forEach(btn => btn.addEventListener('click', () => setLeftTab(btn.dataset.ltab)));
+    document.getElementById('hero-search').addEventListener('input', e => {
+      state.search = e.target.value;
+      if (state.leftTab !== 'grid' && state.search.trim()) setLeftTab('grid');
+      else renderHeroGrid();
+    });
+    document.getElementById('attr-filter').addEventListener('change', e => { state.attrFilter = e.target.value; renderHeroGrid(); });
+    document.querySelectorAll('.pill-btn[data-gfilter]').forEach(btn => btn.addEventListener('click', () => {
+      state.gridFilter = btn.dataset.gfilter;
+      document.querySelectorAll('.pill-btn[data-gfilter]').forEach(b => b.dataset.active = (b === btn));
+      renderHeroGrid();
+    }));
+    document.querySelectorAll('.pill-btn[data-cview]').forEach(btn => btn.addEventListener('click', () => {
+      state.comboView = btn.dataset.cview;
+      document.querySelectorAll('.pill-btn[data-cview]').forEach(b => b.dataset.active = (b === btn));
+      renderCombosPanel();
+    }));
+    document.querySelectorAll('.pill-btn[data-tview]').forEach(btn => btn.addEventListener('click', () => {
+      state.threatView = btn.dataset.tview;
+      document.querySelectorAll('.pill-btn[data-tview]').forEach(b => b.dataset.active = (b === btn));
+      renderThreatsPanel();
+    }));
+    document.getElementById('chk-open-roles').addEventListener('change', e => { state.openRolesOnly = e.target.checked; renderThreatsPanel(); });
+
+    const getPreviewActions = () => {
+      const steps = getTurnSteps();
+      if (!steps.length || !state.staged.length) return [];
+      return state.staged.slice(0, steps.length).map((it, idx) => ({
+        o: steps[idx].o, p: steps[idx].p, t: steps[idx].t, side: steps[idx].side, hero: it.hero, roles: it.roles
+      }));
+    };
+    const getPreviewAction = () => {
+      const list = getPreviewActions();
+      return list.length ? list : null;
+    };
+
+    // ==================== RENDER: COMPACT BROADCAST BOARD ====================
+    function renderBoard() {
+      const ally = getAlly(), opp = getOpp(), steps = getTurnSteps(), step = steps[0] || null, previews = getPreviewActions();
+      document.getElementById('ally-board-title').textContent = `${ally.name} (Coach)`;
+      document.getElementById('opp-board-title').textContent = opp.name;
+      const noteEl = document.getElementById('team-note-banner');
+      if (noteEl) {
+        const notes = [ally, opp].filter(t => t.note).map(t => `<strong>${esc(t.tag)}:</strong> ${esc(t.note)}`);
+        noteEl.classList.toggle('hidden', !notes.length);
+        if (notes.length) noteEl.innerHTML = `<span>${notes.join(' • ')}</span>`;
+      }
+      document.getElementById('ally-side-badge').textContent = state.allyMapSide;
+      document.getElementById('opp-side-badge').textContent = state.allyMapSide === 'radiant' ? 'dire' : 'radiant';
+      document.getElementById('tab-left-pools').textContent = `${ally.tag} & ${opp.tag} Pools`;
+
+      const ar = document.getElementById('ally-reserve-badge'), or = document.getElementById('opp-reserve-badge');
+      ar.classList.toggle('hidden', !state.timerOn); or.classList.toggle('hidden', !state.timerOn);
+      if (state.timerOn) {
+        ar.textContent = `Res ${fmtClock(state.reserve.ally)}`;
+        or.textContent = `Res ${fmtClock(state.reserve.opp)}`;
+      }
+      document.getElementById('btn-undo').disabled = state.history.length === 0;
+      document.getElementById('btn-redo').disabled = state.redoStack.length === 0;
+
+      const banner = document.getElementById('turn-banner');
+      if (!step) {
+        banner.innerHTML = `<span class="font-bold text-[var(--success)]">✓ DRAFT COMPLETE</span>`;
+      } else {
+        const acting = getTeamObj(step.side);
+        const isPick = step.t === 'P';
+        const isDbl = steps.length === 2;
+        banner.innerHTML = `
+          <div class="font-mono text-[var(--muted-foreground)]">${isDbl ? `Steps #${steps[0].o} &amp; #${steps[1].o}` : `Step ${step.o}/24`} • Phase ${step.p}</div>
+          <div class="flex items-center gap-1.5 font-bold">
+            <span class="${step.side === 'ally' ? 'text-[var(--primary)]' : ''}">${esc(acting.tag)}</span>
+            <span class="px-1.5 py-0.5 rounded text-xs ${isPick ? 'bg-[var(--success)] text-[var(--primary-foreground)]' : 'bg-[var(--error)] text-[var(--primary-foreground)]'}">${isPick ? 'PICK' : 'BAN'}${isDbl ? ' ×2' : ''}</span>
+            ${state.timerOn ? `<span id="live-clock" class="font-mono px-1 rounded bg-[var(--background)] border border-[var(--border)]">${state.turnSecs > 0 ? state.turnSecs + 's' : 'R ' + fmtClock(state.reserve[step.side])}</span>` : ''}
+          </div>`;
+      }
+
+      const renderSide = (side, picksElId, bansElId) => {
+        const picks = getPickedBySide(side), bans = getBannedBySide(side);
+        const { effectiveByHero } = solveRoleAssignments(picks);
+        const isActingPick = step && step.side === side && step.t === 'P';
+        const isActingBan = step && step.side === side && step.t === 'B';
+
+        document.getElementById(picksElId).innerHTML = [0,1,2,3,4].map(i => {
+          const a = picks[i];
+          if (a) {
+            const effRoles = effectiveByHero.get(a.hero) || a.roles || [1];
+            const isFlex = effRoles.length > 1;
+            const badgeText = fmtRolesBadge(effRoles);
+            const badgeCls = isFlex
+              ? 'bg-[var(--warning)] text-[var(--primary-foreground)]'
+              : 'bg-[var(--primary)] text-[var(--primary-foreground)]';
+            return `
+              <div class="relative w-16 h-9 sm:w-[76px] sm:h-[42px] rounded overflow-hidden border ${isFlex ? 'border-[var(--warning)]' : (side==='ally' ? 'border-[var(--primary)]/60' : 'border-[var(--border)]')} bg-[var(--background)] shrink-0" title="#${a.o} ${esc(a.hero)} (${badgeText}) — click badge to edit flex roles">
+                ${heroImg(a.hero, 'w-full h-full object-cover', false)}
+                <span class="absolute top-0 left-0 px-1 bg-black/75 text-white font-mono text-xs leading-none">#${a.o}</span>
+                <button class="pos-cycle-btn absolute bottom-0 right-0 px-1 ${badgeCls} font-mono text-xs leading-none hover:opacity-90" data-order="${a.o}">${esc(badgeText)}</button>
+              </div>`;
+          }
+          const activePickOffset = isActingPick ? (i - picks.length) : -1;
+          if (activePickOffset >= 0 && activePickOffset < steps.length) {
+            const pv = previews[activePickOffset];
+            if (pv) {
+              const pBadge = fmtRolesBadge(pv.roles || []);
+              return `
+                <div class="relative w-16 h-9 sm:w-[76px] sm:h-[42px] rounded overflow-hidden border-2 border-dashed border-[var(--warning)] bg-[var(--background)] shrink-0" title="Preview Pick #${pv.o}: ${esc(pv.hero)} (${pBadge})">
+                  ${heroImg(pv.hero, 'w-full h-full object-cover opacity-85', false)}
+                  <span class="absolute top-0 left-0 px-1 bg-black/75 text-white font-mono text-xs leading-none">#${pv.o}</span>
+                  <span class="absolute bottom-0 right-0 px-1 bg-[var(--warning)] text-[var(--primary-foreground)] font-mono text-xs leading-none">${esc(pBadge)}</span>
+                </div>`;
+            }
+            return `<div class="w-16 h-9 sm:w-[76px] sm:h-[42px] rounded border-2 border-dashed border-[var(--success)] bg-[var(--background)] flex items-center justify-center font-mono text-xs text-[var(--success)] shrink-0">P#${steps[activePickOffset].o}</div>`;
+          }
+          return `<div class="w-16 h-9 sm:w-[76px] sm:h-[42px] rounded border border-[var(--border)]/60 bg-[var(--background)]/60 flex items-center justify-center font-mono text-xs text-[var(--muted-foreground)] opacity-45 shrink-0">P${i+1}</div>`;
+        }).join('');
+
+        document.getElementById(bansElId).innerHTML = [0,1,2,3,4,5,6].map(i => {
+          const a = bans[i];
+          if (a) {
+            return `
+              <div class="relative w-10 h-6 sm:w-11 sm:h-6 rounded overflow-hidden border border-[var(--border)] ban-slash bg-[var(--background)] shrink-0" title="Ban #${a.o}: ${esc(a.hero)}">
+                ${heroImg(a.hero, 'w-full h-full object-cover', true)}
+              </div>`;
+          }
+          const activeBanOffset = isActingBan ? (i - bans.length) : -1;
+          if (activeBanOffset >= 0 && activeBanOffset < steps.length) {
+            const pv = previews[activeBanOffset];
+            if (pv) {
+              return `
+                <div class="relative w-10 h-6 sm:w-11 sm:h-6 rounded overflow-hidden border-2 border-dashed border-[var(--warning)] ban-slash bg-[var(--background)] shrink-0" title="Preview Ban #${pv.o}: ${esc(pv.hero)}">
+                  ${heroImg(pv.hero, 'w-full h-full object-cover', true)}
+                </div>`;
+            }
+            return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border-2 border-dashed border-[var(--error)] bg-[var(--background)] flex items-center justify-center font-mono text-xs text-[var(--error)] shrink-0">B${steps.length === 2 ? activeBanOffset + 1 : ''}</div>`;
+          }
+          return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border border-[var(--border)]/50 bg-[var(--background)]/40 opacity-40 shrink-0"></div>`;
+        }).join('');
+      };
+
+      renderSide('ally', 'ally-picks-row', 'ally-bans-row');
+      renderSide('opp', 'opp-picks-row', 'opp-bans-row');
+      document.querySelectorAll('.pos-cycle-btn').forEach(btn => btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        openRoleEditorPopover(Number(btn.dataset.order), btn);
+      }));
+
+      document.getElementById('step-strip').innerHTML = CM_SEQUENCE.map((s, idx) => {
+        const done = idx < state.history.length, cur = idx >= state.history.length && idx < state.history.length + steps.length;
+        const cls = cur ? 'bg-[var(--warning)] scale-125' : done ? (s.t==='P' ? 'bg-[var(--success)]' : 'bg-[var(--error)]') : 'bg-[var(--border)]';
+        return `<span class="w-1.5 h-1.5 rounded-full ${cls} inline-block" title="Step ${s.o} (P${s.p}) ${s.t==='P'?'Pick':'Ban'}"></span>`;
+      }).join('');
+    }
+
+    // ==================== RENDER: 6 PHASE SUGGESTIONS (SINGLES DEFAULT + DUOS + MIX ON DOUBLE-TURNS) ====================
+    function renderSuggestions() {
+      const steps = getTurnSteps();
+      const step = steps[0] || null;
+      const titleEl = document.getElementById('sugg-title');
+      const toggleEl = document.getElementById('sugg-mode-toggle');
+      const rowEl = document.getElementById('suggestions-row');
+      if (!step) {
+        titleEl.textContent = 'Draft Finished';
+        toggleEl.classList.add('hidden');
+        rowEl.innerHTML = `<div class="col-span-full text-xs text-[var(--muted-foreground)]">All 24 steps completed. Use Undo to test an alternate branch or Reset for a rematch.</div>`;
+        return;
+      }
+
+      const acting = getTeamObj(step.side);
+      const isPick = step.t === 'P';
+      const isDbl = steps.length === 2;
+      toggleEl.classList.toggle('hidden', !isDbl);
+      document.querySelectorAll('.sugg-mode-btn').forEach(b => b.dataset.active = (b.dataset.smode === state.suggMode));
+      const mode = isDbl ? state.suggMode : 'single';
+      const stagedSet = getStagedHeroSet();
+
+      const buildSingleCard = (s, idx) => {
+        const isStaged = stagedSet.has(s.h);
+        const isFlex = s.roles && s.roles.length > 1;
+        const roleTag = (s.roles && s.roles.length) ? fmtRolesBadge(s.roles) : '';
+        const detailHtml = s.comboList && s.comboList.length
+          ? `<div class="flex items-center gap-1 mt-0.5 overflow-hidden">
+               <span class="text-xs text-[var(--muted-foreground)] shrink-0">${esc(s.reason)}</span>
+               ${renderPartnerChips(s.comboList, s.h, 2, false)}
+             </div>`
+          : `<div class="text-xs text-[var(--muted-foreground)] truncate leading-tight mt-0.5">${esc(s.reason)}</div>`;
+
+        return `
+          <button class="sugg-chip flex items-center gap-2 p-1.5 rounded-lg bg-[var(--background)] border ${isStaged ? 'border-[var(--warning)]' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-left min-w-0 transition-colors" data-sidx="${idx}" data-sh="${esc(s.h)}">
+            <span class="relative inline-block w-11 h-7 rounded overflow-hidden border border-[var(--border)] shrink-0 ${!isPick ? 'ban-slash' : ''}">
+              ${heroImg(s.h, 'w-full h-full object-cover', !isPick)}
+              ${roleTag ? `<span class="absolute top-0 right-0 px-0.5 ${isFlex ? 'bg-[var(--warning)] text-[var(--primary-foreground)]' : 'bg-black/75 text-white'} font-mono text-xs leading-none">${esc(roleTag)}</span>` : ''}
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold truncate leading-tight">${esc(s.h)}</span>
+                ${s.recText ? `<span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">${esc(s.recText)}</span>` : ''}
+              </div>
+              ${detailHtml}
+            </div>
+          </button>`;
+      };
+
+      const buildDuoCard = (d, idx, showPairTag = false) => {
+        const isStagedPair = state.staged.length === 2 && stagedSet.has(d.a.h) && stagedSet.has(d.b.h);
+        const roleA = d.rolesA && d.rolesA.length ? fmtRolesBadge(d.rolesA) : '';
+        const roleB = d.rolesB && d.rolesB.length ? fmtRolesBadge(d.rolesB) : '';
+        const shortA = d.a.h.split(' ')[0], shortB = d.b.h.split(' ')[0];
+        const reasonCls = d.comboKind === 'completes' ? 'text-[var(--success)] font-medium'
+          : (d.comboKind === 'steals' || (d.dblPinches && d.dblPinches.length)) ? 'text-[var(--warning)] font-medium'
+          : (d.brokenActive && d.brokenActive.length) ? 'text-[var(--error)] font-medium'
+          : 'text-[var(--muted-foreground)]';
+
+        return `
+          <button class="duo-sugg-chip flex flex-col gap-1 p-1.5 rounded-lg bg-[var(--background)] border ${isStagedPair ? 'border-[var(--warning)] staged-ring' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-left min-w-0 transition-colors" data-didx="${idx}">
+            <div class="flex items-center gap-1 min-w-0">
+              <span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)] shrink-0 ${!isPick ? 'ban-slash' : ''}">
+                ${heroImg(d.a.h, 'w-full h-full object-cover', !isPick)}
+                ${roleA ? `<span class="absolute top-0 right-0 px-0.5 ${d.rolesA.length > 1 ? 'bg-[var(--warning)] text-[var(--primary-foreground)]' : 'bg-black/75 text-white'} font-mono text-[10px] leading-none">${esc(roleA)}</span>` : ''}
+              </span>
+              <span class="text-xs font-bold text-[var(--muted-foreground)]">+</span>
+              <span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)] shrink-0 ${!isPick ? 'ban-slash' : ''}">
+                ${heroImg(d.b.h, 'w-full h-full object-cover', !isPick)}
+                ${roleB ? `<span class="absolute top-0 right-0 px-0.5 ${d.rolesB.length > 1 ? 'bg-[var(--warning)] text-[var(--primary-foreground)]' : 'bg-black/75 text-white'} font-mono text-[10px] leading-none">${esc(roleB)}</span>` : ''}
+              </span>
+              <span class="text-xs font-semibold truncate ml-0.5 leading-tight flex-1">${esc(shortA)} + ${esc(shortB)}</span>
+              ${showPairTag ? `<span class="px-1 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[10px] leading-none shrink-0">2×</span>` : ''}
+            </div>
+            <div class="text-[11px] truncate leading-tight ${reasonCls}">${esc(d.reason)}</div>
+          </button>`;
+      };
+
+      const bindSingleBtns = suggs => {
+        rowEl.querySelectorAll('.sugg-chip').forEach(btn => {
+          const s = suggs[Number(btn.dataset.sidx)];
+          btn.addEventListener('click', ev => stageHero(s.h, isPick ? s.roles : null, ev.shiftKey));
+          btn.addEventListener('mouseenter', () => {
+            const st = s.st;
+            const roleTag = (s.roles && s.roles.length) ? fmtRolesBadge(s.roles) : '';
+            const headStats = st
+              ? `${esc(s.targetTeam.tag)} picked: <strong>${st.pw}W–${st.pl}L</strong>` +
+                (st.p1 ? ` • P1 opener ${st.p1}×` : '') +
+                (st.p3 ? ` • P3 closer ${st.p3}×` : '') +
+                (st.ob ? ` • Respect-banned ${st.ob}×` : '')
+              : (s.oppCounter?.vw ? `All opps picking ${esc(s.h)} vs ${esc(s.otherTeam.tag)}: <strong>${s.oppCounter.vw}W–${s.oppCounter.vl}L</strong>` : '');
+            let body = `
+              <div class="flex items-center gap-2 pb-1.5 border-b border-[var(--border)]">
+                ${heroImg(s.h, 'w-12 h-7 rounded object-cover border border-[var(--border)] shrink-0', !isPick)}
+                <div class="min-w-0">
+                  <div class="font-bold text-xs">${esc(s.h)} ${roleTag ? `<span class="font-mono ${s.roles.length > 1 ? 'text-[var(--warning)]' : 'text-[var(--primary)]'}">${esc(roleTag)}</span>` : ''}</div>
+                  <div class="text-xs text-[var(--muted-foreground)]">${headStats}</div>
+                </div>
+              </div>`;
+            if (!isPick && s.combos && s.combos.length) {
+              body += renderPopoverComboRows(s.combos, s.h, `Banning ${s.h} disables ${s.targetTeam.tag} combos`, 'text-[var(--error)]');
+            } else if (isPick) {
+              if (s.activeCombos && s.activeCombos.length) body += renderPopoverComboRows(s.activeCombos, s.h, `Completes ${s.targetTeam.tag} combos`, 'text-[var(--success)]');
+              const unlockOnly = (s.combos || []).filter(c => !(s.activeCombos || []).includes(c));
+              if (unlockOnly.length) body += renderPopoverComboRows(unlockOnly, s.h, `Pairs in ${s.targetTeam.tag} combos`, 'text-[var(--primary)]');
+              if (s.blocksOppActive && s.blocksOppActive.length) body += renderPopoverComboRows(s.blocksOppActive, s.h, `Steals & breaks ${s.otherTeam.tag} combos`, 'text-[var(--warning)]');
+              if (s.oppCounter?.vw) body += `<div class="text-[var(--success)] font-medium">All opps picking ${esc(s.h)} vs ${esc(s.otherTeam.tag)}: ${s.oppCounter.vw}W–${s.oppCounter.vl}L</div>`;
+            }
+            if ((!s.combos || !s.combos.length) && (!s.blocksOppActive || !s.blocksOppActive.length)) {
+              body += `<div class="text-[var(--muted-foreground)]">Suggested on role fit &amp; tournament win/ban priority.</div>`;
+            }
+            showPopover(btn, body);
+          });
+          btn.addEventListener('mouseleave', hidePopover);
+        });
+      };
+
+      const bindDuoBtns = duos => {
+        rowEl.querySelectorAll('.duo-sugg-chip').forEach(btn => {
+          const d = duos[Number(btn.dataset.didx)];
+          btn.addEventListener('click', () => stageDuo(d.a.h, isPick ? d.rolesA : null, d.b.h, isPick ? d.rolesB : null));
+          btn.addEventListener('mouseenter', () => {
+            const focus = [d.a.h, d.b.h];
+            let body = `
+              <div class="flex items-center gap-2 pb-1.5 border-b border-[var(--border)]">
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)] ${!isPick ? 'ban-slash' : ''}">${heroImg(d.a.h, 'w-full h-full object-cover', !isPick)}</span>
+                  <span class="font-bold text-[var(--muted-foreground)]">+</span>
+                  <span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)] ${!isPick ? 'ban-slash' : ''}">${heroImg(d.b.h, 'w-full h-full object-cover', !isPick)}</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="font-bold text-xs truncate">${esc(d.a.h)} + ${esc(d.b.h)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)]">Click to stage both for #${steps[0].o} &amp; #${steps[1].o}</div>
+                </div>
+              </div>`;
+            if (isPick) {
+              if (d.completes && d.completes.length) body += renderPopoverComboRows(d.completes, focus, `Completes ${d.targetTeam.tag} combos`, 'text-[var(--success)]');
+              if (d.stealsActive && d.stealsActive.length) body += renderPopoverComboRows(d.stealsActive, focus, `Steals active ${d.otherTeam.tag} combos`, 'text-[var(--warning)]');
+              if (d.unlocks && d.unlocks.length) body += renderPopoverComboRows(d.unlocks, focus, `Unlocks ${d.targetTeam.tag} combos`, 'text-[var(--primary)]');
+            } else {
+              if (d.dblPinches && d.dblPinches.length) {
+                body += `<div class="space-y-0.5">${d.dblPinches.map(r => `<div class="text-[var(--warning)] font-semibold">Double-pinch: ${esc(r.player)} P${r.pos} pool ${r.avail.length}→${Math.max(0, r.avail.length - 2)} avail</div>`).join('')}</div>`;
+              }
+              if (d.brokenActive && d.brokenActive.length) body += renderPopoverComboRows(d.brokenActive, focus, `Breaks active ${d.targetTeam.tag} combos`, 'text-[var(--error)]');
+              const nonAct = (d.brokenIntact || []).filter(c => !(d.brokenActive || []).includes(c));
+              if (nonAct.length) body += renderPopoverComboRows(nonAct, focus, `Disables unique ${d.targetTeam.tag} combos`, 'text-[var(--muted-foreground)]');
+            }
+            if (!d.comboList || !d.comboList.length) {
+              body += `<div class="text-[var(--muted-foreground)]">Jointly scored on role fit &amp; tournament priority.</div>`;
+            }
+            showPopover(btn, body);
+          });
+          btn.addEventListener('mouseleave', hidePopover);
+        });
+      };
+
+      if (mode === 'duo') {
+        titleEl.textContent = `Phase ${step.p} ${isPick ? 'Pick' : 'Ban'} Duos (#${steps[0].o} & #${steps[1].o} • ${acting.tag})`;
+        const duos = computeDuoSuggestions(steps);
+        rowEl.innerHTML = duos.map((d, idx) => buildDuoCard(d, idx, false)).join('') || `<div class="col-span-full text-xs text-[var(--muted-foreground)]">No duo suggestions for this slot. Switch to Singles.</div>`;
+        bindDuoBtns(duos);
+      } else if (mode === 'mix') {
+        titleEl.textContent = `Phase ${step.p} ${isPick ? 'Picks' : 'Bans'} — 3 Singles + 3 Duos (${acting.tag})`;
+        const suggs = computeSuggestions(step, 3);
+        const duos = computeDuoSuggestions(steps).slice(0, 3);
+        const htmlCards = [
+          ...suggs.map((s, idx) => buildSingleCard(s, idx)),
+          ...duos.map((d, idx) => buildDuoCard(d, idx, true)),
+        ];
+        rowEl.innerHTML = htmlCards.join('') || `<div class="col-span-full text-xs text-[var(--muted-foreground)]">No specific suggestions for this slot.</div>`;
+        bindSingleBtns(suggs);
+        bindDuoBtns(duos);
+      } else {
+        titleEl.textContent = `Phase ${step.p} Suggested ${isPick ? 'Picks' : 'Bans'} (${acting.tag})`;
+        const suggs = computeSuggestions(step, 6);
+        rowEl.innerHTML = suggs.map((s, idx) => buildSingleCard(s, idx)).join('') || `<div class="col-span-full text-xs text-[var(--muted-foreground)]">No specific suggestions for this slot.</div>`;
+        bindSingleBtns(suggs);
+      }
+    }
+
+    // ==================== RENDER: STAGING & VISUAL COMBO IMPACT PREVIEW (SINGLE + DUO) ====================
+    function renderStagingBar() {
+      const bar = document.getElementById('staging-bar');
+      const steps = getTurnSteps(), step = steps[0] || null, ally = getAlly(), opp = getOpp();
+      if (!step) {
+        const oppC = evaluateCombos('opp', null), allyC = evaluateCombos('ally', null);
+        const oppBroken = oppC.filter(c => c.curBroken).length;
+        const oppAllowed = oppC.filter(c => c.isCompleted).length;
+        const allyDone = allyC.filter(c => c.isCompleted).length;
+        bar.className = 'xl:col-span-5 bg-[var(--card)] border border-[var(--success)] rounded-lg px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs';
+        bar.innerHTML = `
+          <span class="font-bold text-[var(--success)]">Post-Draft Scoreboard</span>
+          <div class="flex flex-wrap gap-1.5 font-mono">
+            <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">Enemy Broken: <strong class="text-[var(--success)]">${oppBroken}/${oppC.length}</strong></span>
+            <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">Enemy Allowed: <strong class="${oppAllowed ? 'text-[var(--error)]' : 'text-[var(--success)]'}">${oppAllowed}</strong></span>
+            <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">Ours Done: <strong class="text-[var(--primary)]">${allyDone}</strong></span>
+          </div>`;
+        return;
+      }
+
+      const previews = getPreviewActions();
+      const isDbl = steps.length === 2;
+      if (!previews.length) {
+        bar.className = 'xl:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]';
+        bar.innerHTML = `<span>${isDbl ? `Click a suggestion/hero to stage <strong>#${steps[0].o}</strong>, or use <strong>Duos / Mix</strong> (or <span class="font-mono">Shift+Click</span>) to stage both <strong>#${steps[0].o} &amp; #${steps[1].o}</strong>.` : `Click a suggestion, hero portrait, or player pool chip to preview <strong>${esc(getTeamObj(step.side).tag)} ${step.t==='P'?'Pick':'Ban'} #${step.o}</strong>.`}</span><span class="font-mono shrink-0">Enter=OK • Esc=Clear</span>`;
+        return;
+      }
+
+      const isPick = step.t === 'P', acting = getTeamObj(step.side);
+      const isPair = previews.length === 2;
+      const focusHeroes = previews.map(p => p.hero);
+      const oppC = evaluateCombos('opp', previews), allyC = evaluateCombos('ally', previews);
+      const oppBroken = oppC.filter(c => c.previewTag === 'breaks');
+      const oppAct = oppC.filter(c => c.previewTag === 'activates' || c.previewTag === 'completes');
+      const allyDone = allyC.filter(c => c.previewTag === 'completes');
+      const allyUnl = allyC.filter(c => c.previewTag === 'unlocks');
+
+      const comboBlocks = [];
+      if (oppBroken.length) comboBlocks.push({ label: `Disables ${opp.tag} +`, accent: 'text-[var(--success)]', combos: oppBroken, popTitle: `Disables ${opp.tag} combos (${focusHeroes.join(' + ')})` });
+      if (oppAct.length) comboBlocks.push({ label: `Activates ${opp.tag} +`, accent: 'text-[var(--error)]', combos: oppAct, popTitle: `Activates ${opp.tag} combos (${focusHeroes.join(' + ')})` });
+      if (allyDone.length) comboBlocks.push({ label: `Completes ${ally.tag} +`, accent: 'text-[var(--success)]', combos: allyDone, popTitle: `Completes ${ally.tag} combos (${focusHeroes.join(' + ')})` });
+      if (allyUnl.length) comboBlocks.push({ label: `Pairs ${ally.tag} +`, accent: 'text-[var(--primary)]', combos: allyUnl, popTitle: `Unlocks ${ally.tag} combos (${focusHeroes.join(' + ')})` });
+
+      const statPills = [];
+      if (!isPair) {
+        const h = previews[0].hero, oppSt = opp.heroes[h], allySt = ally.heroes[h];
+        if (oppSt?.pn) statPills.push(['border-[var(--border)]', `${opp.tag} picked ${oppSt.pw}–${oppSt.pl}`]);
+        if (oppSt?.ob >= 3) statPills.push(['border-[var(--border)]', `${oppSt.ob}× banned vs ${opp.tag}`]);
+        if (oppSt?.vw) statPills.push(['border-[var(--success)]/50 text-[var(--success)]', `Opps vs ${opp.tag} ${oppSt.vw}–${oppSt.vl}`]);
+        if (allySt?.pn) statPills.push(['border-[var(--primary)]/50 text-[var(--primary)]', `${ally.tag} picked ${allySt.pw}–${allySt.pl}`]);
+      }
+      if (isPick) {
+        const trial = [...getPickedBySide(step.side), ...previews.map(p => ({ hero: p.hero, roles: p.roles.length ? p.roles : [1,2,3,4,5] }))];
+        if (!solveRoleAssignments(trial).hasValid) {
+          statPills.push(['border-[var(--error)]/60 text-[var(--error)] font-semibold', '⚠ Role conflict']);
+        }
+      }
+      const pinchSide = step.side === 'ally' ? 'opp' : 'ally';
+      getRolePools(pinchSide, previews).filter(r => r.delta < 0).forEach(r => {
+        const after = Math.max(0, r.avail.length + r.delta);
+        statPills.push(['border-[var(--warning)]/50 text-[var(--warning)] font-semibold', `${r.player} P${r.pos}: ${r.avail.length}→${after}`]);
+      });
+
+      const stagedItemHtml = (item, idx) => {
+        const isFlex = isPick && item.roles.length > 1;
+        const posBtns = isPick ? `
+          <div class="flex items-center gap-0.5" title="Toggle P# roles (multi = Flex)">
+            ${[1,2,3,4,5].map(p => {
+              const on = item.roles.includes(p);
+              const cls = on
+                ? (isFlex ? 'bg-[var(--warning)] text-[var(--primary-foreground)] border-[var(--warning)]' : 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]')
+                : 'bg-[var(--background)] border-[var(--border)] hover:border-[var(--primary)]';
+              return `<button class="stage-pos-btn px-1 py-0.5 rounded border font-mono text-[11px] leading-none ${cls}" data-sidx="${idx}" data-spos="${p}">P${p}</button>`;
+            }).join('')}
+          </div>` : '';
+        return `
+          <div class="flex items-center gap-1.5 px-1.5 py-1 rounded bg-[var(--background)] border border-[var(--warning)]/70 min-w-0">
+            <span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)] shrink-0 ${!isPick ? 'ban-slash' : ''}">
+              ${heroImg(item.hero, 'w-full h-full object-cover', !isPick)}
+              ${isPair ? `<span class="absolute top-0 left-0 px-0.5 bg-black/75 text-white font-mono text-[10px] leading-none">#${steps[idx].o}</span>` : ''}
+            </span>
+            <div class="min-w-0 flex items-center gap-1 flex-wrap">
+              <span class="text-xs font-bold truncate max-w-[110px]">${esc(item.hero)}</span>
+              ${posBtns}
+            </div>
+            ${isPair ? `<button class="stage-rem-btn px-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]" data-ridx="${idx}" title="Remove from staged pair">✕</button>` : ''}
+          </div>`;
+      };
+
+      const addSecondBtn = (isDbl && !isPair) ? `
+        <button id="btn-add-second" class="px-2 py-1 rounded text-xs font-mono border ${state.addingSecond ? 'bg-[var(--warning)] text-[var(--primary-foreground)] border-[var(--warning)] font-bold' : 'bg-[var(--background)] border-[var(--border)] hover:border-[var(--warning)] text-[var(--warning)]'}" title="Click then pick a 2nd hero (or Shift+Click any hero)">
+          ${state.addingSecond ? 'Pick 2nd hero…' : '+ Pair 2nd'}
+        </button>` : '';
+
+      const confirmLabel = isPair
+        ? `Confirm Both (#${steps[0].o} &amp; #${steps[1].o})`
+        : `Confirm ${esc(acting.tag)} ${isPick ? `Pick ${fmtRolesBadge(previews[0].roles)}` : 'Ban'} #${step.o}`;
+
+      bar.className = 'xl:col-span-5 bg-[var(--card)] border-2 border-[var(--warning)] rounded-lg px-2.5 py-1.5 space-y-1.5';
+      bar.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            ${state.staged.map((it, i) => stagedItemHtml(it, i)).join('<span class="text-xs font-bold text-[var(--warning)]">+</span>')}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            ${addSecondBtn}
+            <button id="btn-cancel-stage" class="px-2 py-1 rounded text-xs bg-[var(--background)] border border-[var(--border)]">Clear</button>
+            <button id="btn-confirm-stage" class="px-2.5 py-1 rounded text-xs font-bold ${isPick ? 'bg-[var(--success)] text-[var(--primary-foreground)]' : 'bg-[var(--error)] text-[var(--primary-foreground)]'}">${confirmLabel}</button>
+          </div>
+        </div>
+        ${(comboBlocks.length || statPills.length) ? `
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            ${statPills.slice(0, 3).map(([cls, txt]) => `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border ${cls} text-xs leading-none">${esc(txt)}</span>`).join('')}
+            ${comboBlocks.map((blk, i) => `
+              <div class="stage-combo-hover inline-flex items-center gap-1 flex-wrap cursor-help" data-cbidx="${i}">
+                <span class="font-semibold ${blk.accent}">${esc(blk.label)}</span>
+                ${renderPartnerChips(blk.combos, focusHeroes, 3, true)}
+              </div>`).join('')}
+          </div>` : `<div class="text-xs text-[var(--muted-foreground)]">No direct tournament combo history on ${esc(focusHeroes.join(' + '))}.</div>`}`;
+
+      document.getElementById('btn-cancel-stage').addEventListener('click', () => { clearStagedState(); hidePopover(); renderAll(); });
+      document.getElementById('btn-confirm-stage').addEventListener('click', confirmStaged);
+      const addBtn = document.getElementById('btn-add-second');
+      if (addBtn) addBtn.addEventListener('click', () => { state.addingSecond = !state.addingSecond; renderStagingBar(); });
+      bar.querySelectorAll('.stage-rem-btn').forEach(btn => btn.addEventListener('click', () => {
+        state.staged.splice(Number(btn.dataset.ridx), 1);
+        state.addingSecond = false;
+        renderAll();
+      }));
+      bar.querySelectorAll('.stage-pos-btn').forEach(btn => btn.addEventListener('click', () => {
+        const sidx = Number(btn.dataset.sidx), p = Number(btn.dataset.spos);
+        const item = state.staged[sidx];
+        if (!item) return;
+        const idx = item.roles.indexOf(p);
+        if (idx >= 0) {
+          if (item.roles.length > 1) item.roles.splice(idx, 1);
+        } else {
+          item.roles.push(p);
+          item.roles.sort((a, b) => a - b);
+        }
+        renderAll();
+      }));
+      bar.querySelectorAll('.stage-combo-hover').forEach(el => {
+        const blk = comboBlocks[Number(el.dataset.cbidx)];
+        el.addEventListener('mouseenter', () => {
+          showPopover(el, renderPopoverComboRows(blk.combos, focusHeroes, blk.popTitle, blk.accent));
+        });
+        el.addEventListener('mouseleave', hidePopover);
+      });
+    }
+
+    // ==================== RENDER: DENSE 127-HERO GRID ====================
+    function renderHeroGrid() {
+      const ally = getAlly(), opp = getOpp(), used = getUsedHeroes(), q = state.search.trim().toLowerCase();
+      let list = SIM_DATA.all_heroes.slice();
+      if (state.attrFilter !== 'all') list = list.filter(x => x.a === (state.attrFilter === 'all_attr' ? 'all' : state.attrFilter));
+      if (q) list = list.filter(x => x.h.toLowerCase().includes(q));
+      if (state.gridFilter === 'opp_threats') list = list.filter(x => threatScore(opp, x.h) > 0).sort((a,b) => threatScore(opp, b.h) - threatScore(opp, a.h));
+      else if (state.gridFilter === 'ally_pool') list = list.filter(x => ally.heroes[x.h]?.pn > 0).sort((a,b) => (ally.heroes[b.h].pn - ally.heroes[a.h].pn) || (ally.heroes[b.h].pw - ally.heroes[a.h].pw));
+      else if (state.gridFilter === 'counters') list = list.filter(x => opp.heroes[x.h]?.vw > 0).sort((a,b) => (opp.heroes[b.h].vw - opp.heroes[a.h].vw));
+
+      document.getElementById('grid-count-label').textContent = `${list.length}/${SIM_DATA.all_heroes.length}`;
+      const grid = document.getElementById('hero-grid');
+      const stagedSet = getStagedHeroSet();
+      grid.innerHTML = list.map(x => {
+        const h = x.h, isUsed = used.has(h), isStaged = stagedSet.has(h);
+        const isOppT = threatScore(opp, h) >= 0.25, isAllyP = (ally.heroes[h]?.pn || 0) >= 1, isCnt = (opp.heroes[h]?.vw || 0) >= 1;
+        return `
+          <button class="hero-btn relative aspect-[16/9] rounded overflow-hidden bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] ${isStaged ? 'staged-ring' : ''}" data-hero="${esc(h)}" ${isUsed ? 'disabled' : ''} title="${esc(h)}">
+            ${heroImg(h, 'w-full h-full object-cover', false)}
+            <div class="absolute top-0.5 right-0.5 flex gap-0.5">
+              ${isOppT ? `<span class="w-1.5 h-1.5 rounded-full bg-[var(--error)] ring-1 ring-black/75"></span>` : ''}
+              ${isAllyP ? `<span class="w-1.5 h-1.5 rounded-full bg-[var(--primary)] ring-1 ring-black/75"></span>` : ''}
+              ${isCnt ? `<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] ring-1 ring-black/75"></span>` : ''}
+            </div>
+          </button>`;
+      }).join('');
+
+      const hoverEl = document.getElementById('grid-hover-name');
+      grid.querySelectorAll('.hero-btn').forEach(btn => {
+        btn.addEventListener('click', ev => stageHero(btn.dataset.hero, null, ev.shiftKey));
+        btn.addEventListener('mouseenter', () => { hoverEl.textContent = btn.dataset.hero; });
+      });
+    }
+
+    // ==================== RENDER: COMPACT COMBINED PLAYER POOLS (ALLY + OPP SIDE-BY-SIDE) ====================
+    function renderPlayerPools() {
+      const step = getCurrentStep();
+      const preview = getPreviewAction();
+      const used = getUsedHeroes();
+      const stagedSet = getStagedHeroSet();
+      const listEl = document.getElementById('player-pools-list');
+
+      const dataBySide = {
+        ally: {
+          team: getAlly(),
+          pickedSet: new Set(getPickedBySide('ally').map(a => a.hero)),
+          roles: getRolePools('ally', preview),
+          combos: evaluateCombos('ally', null),
+        },
+        opp: {
+          team: getOpp(),
+          pickedSet: new Set(getPickedBySide('opp').map(a => a.hero)),
+          roles: getRolePools('opp', preview),
+          combos: evaluateCombos('opp', null),
+        },
+      };
+
+      const renderColumn = side => {
+        const { team, pickedSet, roles } = dataBySide[side];
+        const isAlly = side === 'ally';
+        const rowsHtml = roles.map(r => {
+          const pinched = !r.alwaysFilled && r.delta < 0;
+          const filling = !r.alwaysFilled && r.delta === 100;
+          const flexFill = !r.alwaysFilled && r.delta === 50;
+          const hasFlexCand = !r.alwaysFilled && r.flexCandidates.length > 0;
+          const flashCls = (state.highlightPoolPos === r.pos && (!state.highlightPoolSide || state.highlightPoolSide === side)) ? 'row-flash' : '';
+          const borderCls = r.locked ? 'border-[var(--success)]/45 opacity-80'
+            : r.flexLocked ? 'border-[var(--warning)]/60 opacity-85'
+            : filling ? 'border-[var(--success)]'
+            : (pinched || flexFill || hasFlexCand) ? 'border-[var(--warning)]'
+            : 'border-[var(--border)]';
+
+          const chips = r.allEntries.map((e, eidx) => {
+            const isPickedHere = pickedSet.has(e.h);
+            const isDenied = !isPickedHere && used.has(e.h);
+            const isStaged = stagedSet.has(e.h);
+            const wr = Math.round((e.w / Math.max(1, e.n)) * 100);
+            const recCls = wr >= 60 ? 'text-[var(--success)]' : (wr <= 40 ? 'text-[var(--error)]' : 'text-[var(--foreground)]');
+            const chipBorder = isStaged ? 'staged-ring border-[var(--warning)]' : isPickedHere ? 'border-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] hover:border-[var(--primary)]';
+
+            return `
+              <button class="pool-chip inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--card)] border ${chipBorder} text-[11px] leading-none transition-colors"
+                data-pside="${side}" data-ppos="${r.pos}" data-phero="${esc(e.h)}" data-eidx="${eidx}" ${isDenied || isPickedHere ? 'disabled' : ''}>
+                <span class="relative inline-block w-7 h-[17px] rounded overflow-hidden border border-[var(--border)] shrink-0 ${isDenied ? 'ban-slash' : ''}">
+                  ${heroImg(e.h, 'w-full h-full object-cover', isDenied)}
+                </span>
+                <span class="font-mono font-semibold ${recCls}">${e.w}-${e.l}</span>
+              </button>`;
+          }).join('');
+
+          let statusBadge = '';
+          if (r.locked) {
+            statusBadge = `<span class="inline-flex items-center gap-1 text-[11px] text-[var(--success)] font-semibold truncate max-w-[115px]">
+              <span class="inline-block w-6 h-3.5 rounded overflow-hidden border border-[var(--success)] shrink-0">${heroImg(r.locked.hero, 'w-full h-full object-cover', false)}</span>
+              <span class="truncate">${esc(r.locked.hero.split(' ')[0])}</span>
+            </span>`;
+          } else if (r.flexLocked) {
+            statusBadge = `<span class="text-[10px] font-mono text-[var(--warning)] font-semibold truncate max-w-[110px]">Flex: ${esc(r.flexCandidates.map(c => c.hero.split(' ')[0]).join('/'))}</span>`;
+          } else {
+            const availCls = pinched ? 'text-[var(--warning)] font-bold' : r.avail.length <= 2 ? 'text-[var(--error)] font-bold' : 'text-[var(--muted-foreground)]';
+            statusBadge = `<span class="font-mono text-[11px] ${availCls} shrink-0">${pinched ? `${r.avail.length}→${Math.max(0, r.avail.length + r.delta)}` : `${r.avail.length}/${r.allEntries.length}`}${hasFlexCand ? ' · F?' : ''}</span>`;
+          }
+
+          return `
+            <div class="rounded-md bg-[var(--background)] border ${borderCls} ${flashCls} px-1.5 py-1 space-y-1">
+              <div class="flex items-center justify-between gap-1 text-xs">
+                <div class="flex items-center gap-1 min-w-0">
+                  <span class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono font-bold text-[10px] leading-none">P${r.pos}</span>
+                  <span class="font-semibold text-xs truncate leading-tight">${esc(r.player)}</span>
+                </div>
+                ${statusBadge}
+              </div>
+              <div class="flex flex-wrap gap-1">${chips || `<span class="text-[11px] text-[var(--muted-foreground)]">No heroes</span>`}</div>
+            </div>`;
+        }).join('');
+
+        return `
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center justify-between gap-1 px-0.5 text-xs">
+              <span class="font-bold truncate ${isAlly ? 'text-[var(--primary)]' : 'text-[var(--warning)]'}">${esc(team.tag)} Pools <span class="font-normal text-[var(--muted-foreground)]">(${team.games}g)</span></span>
+              <span class="text-[10px] font-mono text-[var(--muted-foreground)]">${isAlly ? 'Ours' : 'Enemy'}</span>
+            </div>
+            ${rowsHtml}
+          </div>`;
+      };
+
+      listEl.innerHTML = renderColumn('ally') + renderColumn('opp');
+      state.highlightPoolPos = 0;
+      state.highlightPoolSide = null;
+
+      listEl.querySelectorAll('.pool-chip').forEach(btn => {
+        const side = btn.dataset.pside;
+        const pos = Number(btn.dataset.ppos);
+        const hero = btn.dataset.phero;
+        const { team, roles, combos } = dataBySide[side];
+        const r = roles[pos - 1];
+        const entry = r.allEntries[Number(btn.dataset.eidx)];
+
+        btn.addEventListener('click', () => {
+          if (step && step.t === 'P' && step.side === side) {
+            const def = inferDefaultRoles(team, hero, side);
+            stageHero(hero, def.includes(pos) ? def : [pos], false);
+          } else {
+            stageHero(hero, null, false);
+          }
+        });
+        btn.addEventListener('mouseenter', () => {
+          const wr = Math.round((entry.w / Math.max(1, entry.n)) * 100);
+          const relCombos = combos.filter(c => !c.curBroken && c.items.some(it => it.h === hero));
+          let html = `
+            <div class="flex items-center gap-2 pb-1.5 border-b border-[var(--border)]">
+              ${heroImg(hero, 'w-12 h-7 rounded object-cover border border-[var(--border)] shrink-0', false)}
+              <div class="min-w-0">
+                <div class="font-bold text-xs">${esc(hero)} <span class="text-[var(--muted-foreground)] font-normal">(${esc(r.player)} • P${pos})</span></div>
+                <div class="font-mono text-xs text-[var(--muted-foreground)]">${entry.w}W–${entry.l}L (${wr}%) • KDA ${esc(entry.kda)} • ${entry.gpm} GPM</div>
+              </div>
+            </div>`;
+          if (relCombos.length) {
+            html += renderPopoverComboRows(relCombos, hero, `Intact ${team.tag} combos with ${hero}`, side === 'ally' ? 'text-[var(--primary)]' : 'text-[var(--error)]');
+          } else {
+            html += `<div class="text-[var(--muted-foreground)]">No repeated 2+ game combos recorded with this hero.</div>`;
+          }
+          showPopover(btn, html);
+        });
+        btn.addEventListener('mouseleave', hidePopover);
+      });
+    }
+
+    // ==================== RENDER: COMPACT ROLE PRESSURE (FLEX-AWARE) ====================
+    function renderRolePressure() {
+      const preview = getPreviewAction();
+      const renderStrip = (side, elId) => {
+        const team = getTeamObj(side), roles = getRolePools(side, preview);
+        const el = document.getElementById(elId);
+        el.innerHTML = `
+          <div class="text-xs font-semibold ${side==='ally' ? 'text-[var(--primary)]' : ''}">${esc(team.tag)} Roles</div>
+          <div class="grid grid-cols-5 gap-1">
+            ${roles.map(r => {
+              const pinched = !r.alwaysFilled && r.delta < 0;
+              const filling = !r.alwaysFilled && r.delta === 100;
+              const flexFill = !r.alwaysFilled && r.delta === 50;
+              const hasFlex = !r.alwaysFilled && r.flexCandidates.length > 0;
+              const border = filling ? 'border-[var(--success)]'
+                : (r.flexLocked || flexFill || pinched) ? 'border-[var(--warning)]'
+                : hasFlex ? 'border-[var(--warning)] border-dashed'
+                : 'border-[var(--border)] hover:border-[var(--primary)]';
+
+              let inner = '';
+              if (r.locked) {
+                inner = `<div class="mt-1 aspect-[16/9] rounded overflow-hidden">${heroImg(r.locked.hero, 'w-full h-full object-cover', false)}</div>`;
+              } else if (r.flexLocked) {
+                inner = `<div class="mt-1 text-xs font-bold text-[var(--warning)] leading-tight">FLEX</div>`;
+              } else if (filling) {
+                inner = `<div class="mt-1 text-xs font-bold text-[var(--success)] leading-tight">FILL</div>`;
+              } else if (flexFill) {
+                inner = `<div class="mt-1 text-xs font-bold text-[var(--warning)] leading-tight">F?</div>`;
+              } else {
+                const countTxt = pinched ? `${r.avail.length}→${Math.max(0, r.avail.length + r.delta)}` : `${r.avail.length}${hasFlex ? 'F' : ''}`;
+                const txtCls = pinched ? 'text-[var(--warning)] font-bold' : hasFlex ? 'text-[var(--warning)] font-semibold' : r.avail.length <= 2 ? 'text-[var(--error)] font-bold' : 'text-[var(--muted-foreground)]';
+                inner = `<div class="mt-1 font-mono text-xs leading-tight ${txtCls}">${countTxt}</div>`;
+              }
+
+              return `
+                <button class="role-box rounded bg-[var(--background)] border ${border} p-1 text-center min-w-0 cursor-pointer" data-rside="${side}" data-rpos="${r.pos}">
+                  <div class="font-mono text-xs leading-none font-bold">P${r.pos}</div>
+                  ${inner}
+                </button>`;
+            }).join('')}
+          </div>`;
+
+        el.querySelectorAll('.role-box').forEach(btn => {
+          const r = roles[Number(btn.dataset.rpos) - 1];
+          btn.addEventListener('click', () => {
+            hidePopover();
+            setLeftTab('pools', r.pos, side);
+          });
+          btn.addEventListener('mouseenter', () => {
+            const topAvail = r.availEntries.slice(0, 8);
+            let statusLine = '';
+            if (r.locked) statusLine = `<div class="text-[var(--success)] font-semibold">Locked: ${esc(r.locked.hero)}</div>`;
+            else if (r.flexLocked) statusLine = `<div class="text-[var(--warning)] font-semibold">Flex-locked between: ${esc(r.flexCandidates.map(c => c.hero).join(' / '))}</div>`;
+            else if (r.flexCandidates.length) statusLine = `<div class="text-[var(--warning)] font-semibold">Flex candidate: ${esc(r.flexCandidates.map(c => `${c.hero} (${fmtRolesBadge(c.roles)})`).join(', '))}</div>`;
+
+            const html = `
+              <div class="flex items-center justify-between pb-1 border-b border-[var(--border)]">
+                <span class="font-bold">${esc(r.player)} <span class="font-mono text-[var(--primary)]">P${r.pos}</span> (${esc(team.tag)})</span>
+                <span class="font-mono text-[var(--muted-foreground)]">${r.avail.length}/${r.allEntries.length} avail</span>
+              </div>
+              ${statusLine}
+              <div class="flex flex-wrap gap-1">
+                ${topAvail.map(e => `
+                  <span class="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                    ${heroImg(e.h, 'w-7 h-4 rounded object-cover', false)}
+                    <span class="font-mono">${e.w}-${e.l}</span>
+                  </span>`).join('') || `<span class="text-[var(--muted-foreground)]">No remaining comfort heroes</span>`}
+                ${r.availEntries.length > 8 ? `<span class="font-mono text-[var(--muted-foreground)] self-center">+${r.availEntries.length - 8}</span>` : ''}
+              </div>
+              <div class="text-[var(--muted-foreground)]">Click to open full ${esc(team.tag)} Player Pools</div>`;
+            showPopover(btn, html);
+          });
+          btn.addEventListener('mouseleave', hidePopover);
+        });
+      };
+      renderStrip('opp', 'role-pressure-opp');
+      renderStrip('ally', 'role-pressure-ally');
+    }
+
+    // ==================== RENDER: COMPACT LIVE COMBOS (SIDE-BY-SIDE, ALL SHOWN) ====================
+    function renderCombosPanel() {
+      const preview = getPreviewAction(), ally = getAlly(), opp = getOpp(), used = getUsedHeroes();
+      const oppC = evaluateCombos('opp', preview), allyC = evaluateCombos('ally', preview);
+
+      const renderRow = (c, side, pickedSet) => {
+        let cls = 'border-[var(--border)]', tag = '';
+        if (c.curBroken) {
+          cls = 'opacity-35 border-[var(--border)]';
+          tag = `<span class="text-[var(--muted-foreground)] font-mono">${esc(c.brokenReason || 'BRK')}</span>`;
+        } else if (c.previewTag === 'breaks') {
+          cls = 'combo-broken-preview';
+          tag = `<span class="px-1 rounded bg-[var(--error)] text-[var(--primary-foreground)] font-bold">DISABLES</span>`;
+        } else if (c.previewTag === 'closes') {
+          cls = 'combo-broken-preview';
+          tag = `<span class="px-1 rounded bg-[var(--muted-foreground)] text-[var(--background)] font-bold">CLOSES</span>`;
+        } else if (c.previewTag === 'completes') {
+          cls = 'combo-complete-preview';
+          tag = `<span class="px-1 rounded bg-[var(--success)] text-[var(--primary-foreground)] font-bold">DONE</span>`;
+        } else if (c.previewTag === 'unlocks') {
+          cls = 'combo-unlock-preview';
+          tag = `<span class="px-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">UNLOCKS</span>`;
+        } else if (c.previewTag === 'activates') {
+          cls = 'combo-danger-preview';
+          tag = `<span class="px-1 rounded bg-[var(--warning)] text-[var(--primary-foreground)] font-bold">ACTIVE</span>`;
+        } else if (c.isCompleted) {
+          cls = side==='ally' ? 'border-[var(--success)]' : 'border-[var(--error)]';
+          tag = `<span class="font-bold ${side==='ally' ? 'text-[var(--success)]' : 'text-[var(--error)]'}">LOCKED</span>`;
+        } else if (c.isActive) {
+          cls = 'border-[var(--warning)]';
+          tag = `<span class="font-bold text-[var(--warning)]">${c.curPicked}/${c.size}</span>`;
+        }
+
+        const wr = Math.round((c.w / Math.max(1, c.n)) * 100);
+        const recCls = wr >= 60 ? 'text-[var(--success)]' : (wr <= 40 ? 'text-[var(--error)]' : 'text-[var(--muted-foreground)]');
+        const fullTitle = `${c.items.map(it => `${it.h} (P${it.p})`).join(' + ')} — ${c.n}g (${c.w}W–${c.l}L)${c.curBroken ? ` [${c.brokenReason}]` : ''}`;
+
+        return `
+          <div class="px-1.5 py-1 rounded bg-[var(--background)] border ${cls} flex items-center justify-between gap-1 text-xs min-w-0" title="${esc(fullTitle)}">
+            <div class="flex items-center gap-0.5 flex-wrap min-w-0">
+              ${c.items.map(it => {
+                const isP = pickedSet.has(it.h), isD = !isP && used.has(it.h), isT = getStagedHeroSet().has(it.h);
+                const click = (!isP && !isD) ? 'cursor-pointer hover:ring-1 hover:ring-[var(--primary)] combo-hero-click' : '';
+                return `<span class="relative inline-block w-9 h-5 rounded overflow-hidden border ${isT ? 'border-[var(--warning)]' : isP ? 'border-[var(--success)]' : 'border-[var(--border)]'} ${isD ? 'ban-slash' : ''} ${click} shrink-0" data-ch="${esc(it.h)}" title="${esc(it.h)} (P${it.p})">${heroImg(it.h, 'w-full h-full object-cover', isD)}${it.p ? `<span class="absolute top-0 right-0 px-0.5 bg-black/75 text-white font-mono text-xs leading-none">P${it.p}</span>` : ''}</span>`;
+              }).join('<span class="text-[var(--muted-foreground)]">+</span>')}
+              <span class="font-mono font-semibold ${recCls} ml-1 shrink-0">${c.w}-${c.l}</span>
+            </div>
+            ${tag ? `<div class="shrink-0">${tag}</div>` : ''}
+          </div>`;
+      };
+
+      const renderCol = (label, side, list, twoColGrid) => {
+        const pickedSet = new Set(getPickedBySide(side).map(a => a.hero));
+        const affectedCount = list.filter(c => c.previewTag && c.previewTag !== 'closes').length;
+        const intactCount = list.filter(c => !c.curBroken).length;
+        return `
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center justify-between gap-1 text-xs pb-0.5 border-b border-[var(--border)]/60">
+              <span class="font-semibold truncate ${side==='ally' ? 'text-[var(--primary)]' : 'text-[var(--error)]'}">
+                ${esc(label)}${affectedCount ? ` • <span class="text-[var(--warning)]">${affectedCount} hit</span>` : ''}
+              </span>
+              <span class="font-mono text-[var(--muted-foreground)] shrink-0">${intactCount}/${list.length}</span>
+            </div>
+            <div class="${twoColGrid ? 'grid grid-cols-1 sm:grid-cols-2 gap-1' : 'space-y-1'} max-h-[240px] overflow-y-auto pr-0.5">
+              ${list.length ? list.map(c => renderRow(c, side, pickedSet)).join('') : `<div class="text-xs text-[var(--muted-foreground)]">No combos recorded.</div>`}
+            </div>
+          </div>`;
+      };
+
+      const panel = document.getElementById('combos-live-panel');
+      if (state.comboView === 'both') {
+        panel.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${renderCol(`${opp.tag} Combos`, 'opp', oppC, false)}${renderCol(`${ally.tag} Combos`, 'ally', allyC, false)}</div>`;
+      } else if (state.comboView === 'opp') {
+        panel.innerHTML = renderCol(`${opp.tag} Combos`, 'opp', oppC, true);
+      } else {
+        panel.innerHTML = renderCol(`${ally.tag} Combos`, 'ally', allyC, true);
+      }
+      panel.querySelectorAll('.combo-hero-click').forEach(el => el.addEventListener('click', ev => stageHero(el.dataset.ch, null, ev.shiftKey)));
+    }
+
+    // ==================== RENDER: COMPACT THREATS & COUNTERS ====================
+    function renderThreatsPanel() {
+      const opp = getOpp(), ally = getAlly(), used = getUsedHeroes(), preview = getPreviewAction();
+      const panel = document.getElementById('threats-live-panel');
+
+      if (state.threatView === 'threats') {
+        const oppFilled = getFilledPositions('opp');
+        let rows = Object.entries(opp.heroes)
+          .filter(([h, st]) => !used.has(h) && (st.pn > 0 || st.ob >= 3))
+          .map(([h, st]) => {
+            const roles = getHeroRoles(opp, h);
+            return { h, st, roles, open: !roles.length || roles.some(r => !oppFilled.has(r.p)), score: threatScore(opp, h) };
+          });
+        if (state.openRolesOnly) rows = rows.filter(r => r.open);
+        rows.sort((a, b) => b.score - a.score);
+
+        panel.innerHTML = rows.map(r => {
+          const pList = Array.isArray(preview) ? preview : (preview ? [preview] : []);
+          const isSt = pList.some(a => a.hero === r.h);
+          const rem = isSt && pList.length > 0 && (pList[0].t === 'B' || pList[0].side === 'ally');
+          const rStr = r.roles.map(x => `P${x.p}`).join('/');
+          return `
+            <div class="threat-row flex items-center justify-between gap-2 px-2 py-1 rounded bg-[var(--background)] border ${rem ? 'combo-broken-preview' : isSt ? 'border-[var(--warning)]' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-xs cursor-pointer" data-th="${esc(r.h)}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="relative inline-block w-10 h-5 rounded overflow-hidden border border-[var(--border)] shrink-0 ${rem ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full object-cover', rem)}</span>
+                <span class="font-medium truncate">${esc(r.h)}</span>
+                ${rStr ? `<span class="font-mono text-[var(--muted-foreground)]">${rStr}</span>` : ''}
+              </div>
+              <div class="font-mono text-[var(--muted-foreground)] shrink-0">
+                ${rem ? `<span class="text-[var(--error)] font-bold">REMOVED</span>` : `${r.st.pw}-${r.st.pl} • ${r.st.ob}b`}
+              </div>
+            </div>`;
+        }).join('') || `<div class="text-xs text-[var(--muted-foreground)]">No open-role threats remaining.</div>`;
+      } else {
+        const allyFilled = getFilledPositions('ally');
+        let rows = Object.entries(opp.heroes)
+          .filter(([h, st]) => !used.has(h) && st.vw > 0)
+          .map(([h, st]) => {
+            const inAlly = (ally.heroes[h]?.pn || 0) > 0;
+            const aRoles = getHeroRoles(ally, h);
+            return { h, st, inAlly, open: !aRoles.length || aRoles.some(r => !allyFilled.has(r.p)) };
+          });
+        if (state.openRolesOnly) rows = rows.filter(r => r.open);
+        rows.sort((a, b) => (b.inAlly - a.inAlly) || (b.st.vw - a.st.vw));
+
+        panel.innerHTML = rows.map(r => `
+          <div class="threat-row flex items-center justify-between gap-2 px-2 py-1 rounded bg-[var(--background)] border ${r.inAlly ? 'border-[var(--success)]/50' : 'border-[var(--border)]'} hover:border-[var(--primary)] text-xs cursor-pointer" data-th="${esc(r.h)}">
+            <div class="flex items-center gap-2 min-w-0">
+              ${heroImg(r.h, 'w-10 h-5 rounded object-cover border border-[var(--border)] shrink-0', false)}
+              <span class="font-medium truncate">${esc(r.h)}</span>
+              ${r.inAlly ? `<span class="text-[var(--primary)] font-semibold">${esc(ally.tag)}</span>` : ''}
+            </div>
+            <span class="font-mono text-[var(--success)] shrink-0">${r.st.vw}W–${r.st.vl}L (all opps vs ${esc(opp.tag)})</span>
+          </div>`).join('') || `<div class="text-xs text-[var(--muted-foreground)]">No historical counters remaining.</div>`;
+      }
+
+      panel.querySelectorAll('.threat-row').forEach(el => el.addEventListener('click', ev => stageHero(el.dataset.th, null, ev.shiftKey)));
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderSuggestions();
+      renderStagingBar();
+      if (state.leftTab === 'grid') renderHeroGrid();
+      else renderPlayerPools();
+      renderRolePressure();
+      renderCombosPanel();
+      renderThreatsPanel();
+    }
+
+    DL30.initThemeToggle();
+    DL30.loadAll().then(({ dl30, icons }) => {
+      SIM_DATA = {
+        all_heroes: (dl30.heroes || []).map(x => ({ h: x.h, a: x.attr || x.a || 'all' })),
+        teams: dl30.teams || {},
+      };
+      HERO_ICONS = icons || {};
+      const params = new URLSearchParams(location.search);
+      const qa = params.get('ally'), qo = params.get('opp');
+      const keys = Object.keys(SIM_DATA.teams);
+      if (qa && SIM_DATA.teams[qa]) state.allyId = qa;
+      else if (!SIM_DATA.teams[state.allyId] && keys[0]) state.allyId = keys[0];
+      if (qo && SIM_DATA.teams[qo] && qo !== state.allyId) state.oppId = qo;
+      else if (!SIM_DATA.teams[state.oppId] || state.oppId === state.allyId) state.oppId = keys.find(k => k !== state.allyId) || keys[0];
+      populateTeamSelectors();
+      renderAll();
+    }).catch(err => {
+      const p = document.getElementById('dl30-live-pill');
+      if (p) p.textContent = 'Load error';
+      console.error(err);
+    });
+  </script>
+</body>
+</html>

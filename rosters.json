@@ -1,0 +1,1970 @@
+{
+  "league_id": 20635,
+  "league_name": "DreamLeague Season 30",
+  "patch": "7.42a",
+  "teams": [
+    {
+      "name": "GamerLegion",
+      "tag": "GL",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Yuma",
+          "account_id": 177203952
+        },
+        {
+          "pos": 2,
+          "name": "RCY",
+          "account_id": 154974246
+        },
+        {
+          "pos": 3,
+          "name": "Fayde",
+          "account_id": 1072025211
+        },
+        {
+          "pos": 4,
+          "name": "Bignum",
+          "account_id": 90423751
+        },
+        {
+          "pos": 5,
+          "name": "Speeed",
+          "account_id": 191362875
+        }
+      ]
+    },
+    {
+      "name": "RISE",
+      "tag": "RISE",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Ghost",
+          "account_id": 206642367
+        },
+        {
+          "pos": 2,
+          "name": "MidOne",
+          "account_id": 116585378
+        },
+        {
+          "pos": 3,
+          "name": "womy",
+          "account_id": 292829433
+        },
+        {
+          "pos": 4,
+          "name": "TIMS",
+          "account_id": 155494381
+        },
+        {
+          "pos": 5,
+          "name": "xNova",
+          "account_id": 94296097
+        }
+      ]
+    },
+    {
+      "name": "Team Liquid",
+      "tag": "TL",
+      "players": [
+        {
+          "pos": 1,
+          "name": "m1CKe",
+          "account_id": 152962063
+        },
+        {
+          "pos": 2,
+          "name": "Malr1ne",
+          "account_id": 898455820
+        },
+        {
+          "pos": 3,
+          "name": "Wisper",
+          "account_id": 292921272
+        },
+        {
+          "pos": 4,
+          "name": "Boxi",
+          "account_id": 77490514
+        },
+        {
+          "pos": 5,
+          "name": "tOfu",
+          "account_id": 16497807
+        }
+      ]
+    },
+    {
+      "name": "Team Yandex",
+      "tag": "TY",
+      "players": [
+        {
+          "pos": 1,
+          "name": "watson",
+          "account_id": 171262902
+        },
+        {
+          "pos": 2,
+          "name": "CHIRA_JUNIOR",
+          "account_id": 312436974
+        },
+        {
+          "pos": 3,
+          "name": "ATF",
+          "account_id": 183719386
+        },
+        {
+          "pos": 4,
+          "name": "Saksa",
+          "account_id": 103735745
+        },
+        {
+          "pos": 5,
+          "name": "Malady",
+          "account_id": null
+        }
+      ]
+    },
+    {
+      "name": "PARIVISION",
+      "tag": "PARI",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Satanic",
+          "account_id": 1044002267
+        },
+        {
+          "pos": 2,
+          "name": "No[o]ne-",
+          "account_id": 106573901
+        },
+        {
+          "pos": 3,
+          "name": "Noticed",
+          "account_id": 195108598
+        },
+        {
+          "pos": 4,
+          "name": "9Class",
+          "account_id": 164199202
+        },
+        {
+          "pos": 5,
+          "name": "Dukalis",
+          "account_id": 73401082
+        }
+      ]
+    },
+    {
+      "name": "Team Spirit",
+      "tag": "TS",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Yatoro",
+          "account_id": 321580662
+        },
+        {
+          "pos": 2,
+          "name": "Larl",
+          "account_id": 106305042
+        },
+        {
+          "pos": 3,
+          "name": "Batyuk",
+          "account_id": 140835095
+        },
+        {
+          "pos": 4,
+          "name": "not me",
+          "account_id": 218231587
+        },
+        {
+          "pos": 5,
+          "name": "rue",
+          "account_id": 847565596
+        }
+      ]
+    },
+    {
+      "name": "1w Team",
+      "tag": "1W",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Pure",
+          "account_id": 331855530
+        },
+        {
+          "pos": 2,
+          "name": "bzm",
+          "account_id": 93618577
+        },
+        {
+          "pos": 3,
+          "name": "33",
+          "account_id": 86698277
+        },
+        {
+          "pos": 4,
+          "name": "Ari",
+          "account_id": 346412363
+        },
+        {
+          "pos": 5,
+          "name": "Whitemon",
+          "account_id": 136829091
+        }
+      ]
+    },
+    {
+      "name": "Aurora Gaming",
+      "tag": "AUR",
+      "players": [
+        {
+          "pos": 1,
+          "name": "skiter",
+          "account_id": 100058342
+        },
+        {
+          "pos": 2,
+          "name": "Mikoto",
+          "account_id": 301750126
+        },
+        {
+          "pos": 3,
+          "name": "Ws",
+          "account_id": null
+        },
+        {
+          "pos": 4,
+          "name": "Mira",
+          "account_id": 256156323
+        },
+        {
+          "pos": 5,
+          "name": "kaori",
+          "account_id": 320219866
+        }
+      ]
+    },
+    {
+      "name": "DO KONCA",
+      "tag": "KONCA",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Kiritych~",
+          "account_id": 172099728
+        },
+        {
+          "pos": 2,
+          "name": "kiyotaka",
+          "account_id": 858106446
+        },
+        {
+          "pos": 3,
+          "name": "MieRo",
+          "account_id": 165564598
+        },
+        {
+          "pos": 4,
+          "name": "Save-",
+          "account_id": 317880638
+        },
+        {
+          "pos": 5,
+          "name": "Kataomi`",
+          "account_id": 196878136
+        }
+      ]
+    },
+    {
+      "name": "LEGION",
+      "tag": "LEG",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Darklord^",
+          "account_id": 879017980
+        },
+        {
+          "pos": 2,
+          "name": "Copy",
+          "account_id": 115651292
+        },
+        {
+          "pos": 3,
+          "name": "Malik",
+          "account_id": 203351055
+        },
+        {
+          "pos": 4,
+          "name": "Zayac",
+          "account_id": null
+        },
+        {
+          "pos": 5,
+          "name": "Xakoda",
+          "account_id": 217472313
+        }
+      ]
+    },
+    {
+      "name": "LGD Gaming",
+      "tag": "LGD",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Wits",
+          "account_id": 363758022
+        },
+        {
+          "pos": 2,
+          "name": "SumaiL",
+          "account_id": 111620041
+        },
+        {
+          "pos": 3,
+          "name": "Davai",
+          "account_id": 138880576
+        },
+        {
+          "pos": 4,
+          "name": "Thiolicor",
+          "account_id": 105045291
+        },
+        {
+          "pos": 5,
+          "name": "Sneyking",
+          "account_id": 10366616
+        }
+      ]
+    },
+    {
+      "name": "Natus Vincere",
+      "tag": "NAVI",
+      "players": [
+        {
+          "pos": 1,
+          "name": "gotthejuice",
+          "account_id": 957204049
+        },
+        {
+          "pos": 2,
+          "name": "Niku",
+          "account_id": 185590374
+        },
+        {
+          "pos": 3,
+          "name": "pma",
+          "account_id": 835864135
+        },
+        {
+          "pos": 4,
+          "name": "daze",
+          "account_id": 919735867
+        },
+        {
+          "pos": 5,
+          "name": "Riddys",
+          "account_id": 130991304
+        }
+      ]
+    },
+    {
+      "name": "Team Nemesis",
+      "tag": "NEM",
+      "players": [
+        {
+          "pos": 1,
+          "name": "JaCkky",
+          "account_id": null
+        },
+        {
+          "pos": 2,
+          "name": "Ken",
+          "account_id": 218367241
+        },
+        {
+          "pos": 3,
+          "name": "Jabz",
+          "account_id": null
+        },
+        {
+          "pos": 4,
+          "name": "Jhocam",
+          "account_id": 152859296
+        },
+        {
+          "pos": 5,
+          "name": "NARMAN",
+          "account_id": 343084576
+        }
+      ]
+    },
+    {
+      "name": "Team Tidebound",
+      "tag": "TIDE",
+      "players": [
+        {
+          "pos": 1,
+          "name": "shiro",
+          "account_id": 320252024
+        },
+        {
+          "pos": 2,
+          "name": "NothingToSay",
+          "account_id": 173978074
+        },
+        {
+          "pos": 3,
+          "name": "Yang",
+          "account_id": 139937922
+        },
+        {
+          "pos": 4,
+          "name": "Pyw",
+          "account_id": 138543123
+        },
+        {
+          "pos": 5,
+          "name": "y`",
+          "account_id": 111114687
+        }
+      ]
+    },
+    {
+      "name": "Xtreme Gaming",
+      "tag": "XG",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Ame",
+          "account_id": 898754153
+        },
+        {
+          "pos": 2,
+          "name": "Xm",
+          "account_id": 137129583
+        },
+        {
+          "pos": 3,
+          "name": "zeal",
+          "account_id": 147767183
+        },
+        {
+          "pos": 4,
+          "name": "XinQ",
+          "account_id": 157475523
+        },
+        {
+          "pos": 5,
+          "name": "BoBoKa",
+          "account_id": 207829314
+        }
+      ]
+    },
+    {
+      "name": "OG",
+      "tag": "OG",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Natsumi",
+          "account_id": 355168766
+        },
+        {
+          "pos": 2,
+          "name": "Topson",
+          "account_id": 94054712
+        },
+        {
+          "pos": 3,
+          "name": "SSS",
+          "account_id": 402583877
+        },
+        {
+          "pos": 4,
+          "name": "OneJey",
+          "account_id": 181267255
+        },
+        {
+          "pos": 5,
+          "name": "skem",
+          "account_id": 100594231
+        }
+      ]
+    },
+    {
+      "name": "Team Lynx",
+      "tag": "LYNX",
+      "players": [
+        {
+          "pos": 1,
+          "name": "v1olent`",
+          "account_id": 125445069
+        },
+        {
+          "pos": 2,
+          "name": "mellojul",
+          "account_id": 40805086
+        },
+        {
+          "pos": 3,
+          "name": "htiviy_vladik",
+          "account_id": 148612029
+        },
+        {
+          "pos": 4,
+          "name": "QBFY",
+          "account_id": 276449590
+        },
+        {
+          "pos": 5,
+          "name": "kreker",
+          "account_id": 1048617659
+        }
+      ]
+    },
+    {
+      "name": "Yellow Submarine",
+      "tag": "YS",
+      "players": [
+        {
+          "pos": 1,
+          "name": "rincyq",
+          "account_id": 418942836
+        },
+        {
+          "pos": 2,
+          "name": "Rain",
+          "account_id": 860145568
+        },
+        {
+          "pos": 3,
+          "name": "Vazya",
+          "account_id": null
+        },
+        {
+          "pos": 4,
+          "name": "mrls",
+          "account_id": 333351042
+        },
+        {
+          "pos": 5,
+          "name": "aik",
+          "account_id": 1202267677
+        }
+      ]
+    },
+    {
+      "name": "Team Resilience",
+      "tag": "TR",
+      "players": [
+        {
+          "pos": 1,
+          "name": "YSR-04E",
+          "account_id": 170896543
+        },
+        {
+          "pos": 2,
+          "name": "Echozz",
+          "account_id": 315272623
+        },
+        {
+          "pos": 3,
+          "name": "niu",
+          "account_id": 145957968
+        },
+        {
+          "pos": 4,
+          "name": "TK",
+          "account_id": 391423488
+        },
+        {
+          "pos": 5,
+          "name": "zzq",
+          "account_id": 249835593
+        }
+      ]
+    },
+    {
+      "name": "PlayTime",
+      "tag": "PT",
+      "players": [
+        {
+          "pos": 1,
+          "name": "Parker",
+          "account_id": 1805510664
+        },
+        {
+          "pos": 2,
+          "name": "SLATEM$",
+          "account_id": 383867949
+        },
+        {
+          "pos": 3,
+          "name": "Frank",
+          "account_id": null
+        },
+        {
+          "pos": 4,
+          "name": "Asao",
+          "account_id": 395770377
+        },
+        {
+          "pos": 5,
+          "name": "MoOz",
+          "account_id": 349310876
+        }
+      ]
+    },
+    {
+      "name": "CyberHero",
+      "tag": "CH",
+      "players": [
+        {
+          "pos": 1,
+          "name": "WoE",
+          "account_id": 1092267175
+        },
+        {
+          "pos": 2,
+          "name": "Ainkrad",
+          "account_id": null
+        },
+        {
+          "pos": 3,
+          "name": "bb3px",
+          "account_id": 93526520
+        },
+        {
+          "pos": 4,
+          "name": "sematary",
+          "account_id": 1682179459
+        },
+        {
+          "pos": 5,
+          "name": "Htrd",
+          "account_id": 340421206
+        }
+      ]
+    },
+    {
+      "name": "IC x Insanity",
+      "tag": "ICxI",
+      "players": [
+        {
+          "pos": 1,
+          "name": "yowaai",
+          "account_id": 234119750
+        },
+        {
+          "pos": 2,
+          "name": "Ethereal",
+          "account_id": 1153798101
+        },
+        {
+          "pos": 3,
+          "name": "Norma",
+          "account_id": 187123736
+        },
+        {
+          "pos": 4,
+          "name": "Fernans",
+          "account_id": 1172719712
+        },
+        {
+          "pos": 5,
+          "name": "Hyuga",
+          "account_id": 343909498
+        }
+      ]
+    },
+    {
+      "name": "Froglings",
+      "tag": "FROGS",
+      "players": [
+        {
+          "pos": 1,
+          "name": "jikroy",
+          "account_id": 140411011
+        },
+        {
+          "pos": 2,
+          "name": "Stojkov",
+          "account_id": 262476000
+        },
+        {
+          "pos": 3,
+          "name": "SabeRLighT-",
+          "account_id": 126212866
+        },
+        {
+          "pos": 4,
+          "name": "xsvampire",
+          "account_id": null
+        },
+        {
+          "pos": 5,
+          "name": "GH",
+          "account_id": 101356886
+        }
+      ]
+    },
+    {
+      "name": "HULIGANI",
+      "tag": "HULI",
+      "players": [
+        {
+          "pos": 1,
+          "name": "TA2000",
+          "account_id": null
+        },
+        {
+          "pos": 2,
+          "name": "Mirage`",
+          "account_id": 822519940
+        },
+        {
+          "pos": 3,
+          "name": "elmo^^",
+          "account_id": 331711578
+        },
+        {
+          "pos": 4,
+          "name": "queezy",
+          "account_id": 206097366
+        },
+        {
+          "pos": 5,
+          "name": "Rein",
+          "account_id": 122817493
+        }
+      ]
+    }
+  ],
+  "account_positions": {
+    "177203952": {
+      "name": "Yuma",
+      "pos": 1,
+      "team": "GamerLegion"
+    },
+    "154974246": {
+      "name": "RCY",
+      "pos": 2,
+      "team": "GamerLegion"
+    },
+    "1072025211": {
+      "name": "Fayde",
+      "pos": 3,
+      "team": "GamerLegion"
+    },
+    "90423751": {
+      "name": "Bignum",
+      "pos": 4,
+      "team": "GamerLegion"
+    },
+    "191362875": {
+      "name": "Speeed",
+      "pos": 5,
+      "team": "GamerLegion"
+    },
+    "206642367": {
+      "name": "Ghost",
+      "pos": 1,
+      "team": "RISE"
+    },
+    "116585378": {
+      "name": "MidOne",
+      "pos": 2,
+      "team": "RISE"
+    },
+    "292829433": {
+      "name": "womy",
+      "pos": 3,
+      "team": "RISE"
+    },
+    "155494381": {
+      "name": "TIMS",
+      "pos": 4,
+      "team": "RISE"
+    },
+    "94296097": {
+      "name": "xNova",
+      "pos": 5,
+      "team": "RISE"
+    },
+    "152962063": {
+      "name": "m1CKe",
+      "pos": 1,
+      "team": "Team Liquid"
+    },
+    "898455820": {
+      "name": "Malr1ne",
+      "pos": 2,
+      "team": "Team Liquid"
+    },
+    "292921272": {
+      "name": "Wisper",
+      "pos": 3,
+      "team": "Team Liquid"
+    },
+    "77490514": {
+      "name": "Boxi",
+      "pos": 4,
+      "team": "Team Liquid"
+    },
+    "16497807": {
+      "name": "tOfu",
+      "pos": 5,
+      "team": "Team Liquid"
+    },
+    "171262902": {
+      "name": "watson",
+      "pos": 1,
+      "team": "Team Yandex"
+    },
+    "312436974": {
+      "name": "CHIRA_JUNIOR",
+      "pos": 2,
+      "team": "Team Yandex"
+    },
+    "183719386": {
+      "name": "ATF",
+      "pos": 3,
+      "team": "Team Yandex"
+    },
+    "103735745": {
+      "name": "Saksa",
+      "pos": 4,
+      "team": "Team Yandex"
+    },
+    "1044002267": {
+      "name": "Satanic",
+      "pos": 1,
+      "team": "PARIVISION"
+    },
+    "106573901": {
+      "name": "No[o]ne-",
+      "pos": 2,
+      "team": "PARIVISION"
+    },
+    "195108598": {
+      "name": "Noticed",
+      "pos": 3,
+      "team": "PARIVISION"
+    },
+    "164199202": {
+      "name": "9Class",
+      "pos": 4,
+      "team": "PARIVISION"
+    },
+    "73401082": {
+      "name": "Dukalis",
+      "pos": 5,
+      "team": "PARIVISION"
+    },
+    "321580662": {
+      "name": "Yatoro",
+      "pos": 1,
+      "team": "Team Spirit"
+    },
+    "106305042": {
+      "name": "Larl",
+      "pos": 2,
+      "team": "Team Spirit"
+    },
+    "140835095": {
+      "name": "Batyuk",
+      "pos": 3,
+      "team": "Team Spirit"
+    },
+    "218231587": {
+      "name": "not me",
+      "pos": 4,
+      "team": "Team Spirit"
+    },
+    "847565596": {
+      "name": "rue",
+      "pos": 5,
+      "team": "Team Spirit"
+    },
+    "331855530": {
+      "name": "Pure",
+      "pos": 1,
+      "team": "1w Team"
+    },
+    "93618577": {
+      "name": "bzm",
+      "pos": 2,
+      "team": "1w Team"
+    },
+    "86698277": {
+      "name": "33",
+      "pos": 3,
+      "team": "1w Team"
+    },
+    "346412363": {
+      "name": "Ari",
+      "pos": 4,
+      "team": "1w Team"
+    },
+    "136829091": {
+      "name": "Whitemon",
+      "pos": 5,
+      "team": "1w Team"
+    },
+    "100058342": {
+      "name": "skiter",
+      "pos": 1,
+      "team": "Aurora Gaming"
+    },
+    "301750126": {
+      "name": "Mikoto",
+      "pos": 2,
+      "team": "Aurora Gaming"
+    },
+    "256156323": {
+      "name": "Mira",
+      "pos": 4,
+      "team": "Aurora Gaming"
+    },
+    "320219866": {
+      "name": "kaori",
+      "pos": 5,
+      "team": "Aurora Gaming"
+    },
+    "172099728": {
+      "name": "Kiritych~",
+      "pos": 1,
+      "team": "DO KONCA"
+    },
+    "858106446": {
+      "name": "kiyotaka",
+      "pos": 2,
+      "team": "DO KONCA"
+    },
+    "165564598": {
+      "name": "MieRo",
+      "pos": 3,
+      "team": "DO KONCA"
+    },
+    "317880638": {
+      "name": "Save-",
+      "pos": 4,
+      "team": "DO KONCA"
+    },
+    "196878136": {
+      "name": "Kataomi`",
+      "pos": 5,
+      "team": "DO KONCA"
+    },
+    "879017980": {
+      "name": "Darklord^",
+      "pos": 1,
+      "team": "LEGION"
+    },
+    "115651292": {
+      "name": "Copy",
+      "pos": 2,
+      "team": "LEGION"
+    },
+    "203351055": {
+      "name": "Malik",
+      "pos": 3,
+      "team": "LEGION"
+    },
+    "217472313": {
+      "name": "Xakoda",
+      "pos": 5,
+      "team": "LEGION"
+    },
+    "363758022": {
+      "name": "Wits",
+      "pos": 1,
+      "team": "LGD Gaming"
+    },
+    "111620041": {
+      "name": "SumaiL",
+      "pos": 2,
+      "team": "LGD Gaming"
+    },
+    "138880576": {
+      "name": "Davai",
+      "pos": 3,
+      "team": "LGD Gaming"
+    },
+    "105045291": {
+      "name": "Thiolicor",
+      "pos": 4,
+      "team": "LGD Gaming"
+    },
+    "10366616": {
+      "name": "Sneyking",
+      "pos": 5,
+      "team": "LGD Gaming"
+    },
+    "957204049": {
+      "name": "gotthejuice",
+      "pos": 1,
+      "team": "Natus Vincere"
+    },
+    "185590374": {
+      "name": "Niku",
+      "pos": 2,
+      "team": "Natus Vincere"
+    },
+    "835864135": {
+      "name": "pma",
+      "pos": 3,
+      "team": "Natus Vincere"
+    },
+    "919735867": {
+      "name": "daze",
+      "pos": 4,
+      "team": "Natus Vincere"
+    },
+    "130991304": {
+      "name": "Riddys",
+      "pos": 5,
+      "team": "Natus Vincere"
+    },
+    "218367241": {
+      "name": "Ken",
+      "pos": 2,
+      "team": "Team Nemesis"
+    },
+    "152859296": {
+      "name": "Jhocam",
+      "pos": 4,
+      "team": "Team Nemesis"
+    },
+    "343084576": {
+      "name": "NARMAN",
+      "pos": 5,
+      "team": "Team Nemesis"
+    },
+    "320252024": {
+      "name": "shiro",
+      "pos": 1,
+      "team": "Team Tidebound"
+    },
+    "173978074": {
+      "name": "NothingToSay",
+      "pos": 2,
+      "team": "Team Tidebound"
+    },
+    "139937922": {
+      "name": "Yang",
+      "pos": 3,
+      "team": "Team Tidebound"
+    },
+    "138543123": {
+      "name": "Pyw",
+      "pos": 4,
+      "team": "Team Tidebound"
+    },
+    "111114687": {
+      "name": "y`",
+      "pos": 5,
+      "team": "Team Tidebound"
+    },
+    "898754153": {
+      "name": "Ame",
+      "pos": 1,
+      "team": "Xtreme Gaming"
+    },
+    "137129583": {
+      "name": "Xm",
+      "pos": 2,
+      "team": "Xtreme Gaming"
+    },
+    "147767183": {
+      "name": "zeal",
+      "pos": 3,
+      "team": "Xtreme Gaming"
+    },
+    "157475523": {
+      "name": "XinQ",
+      "pos": 4,
+      "team": "Xtreme Gaming"
+    },
+    "207829314": {
+      "name": "BoBoKa",
+      "pos": 5,
+      "team": "Xtreme Gaming"
+    },
+    "355168766": {
+      "name": "Natsumi",
+      "pos": 1,
+      "team": "OG"
+    },
+    "94054712": {
+      "name": "Topson",
+      "pos": 2,
+      "team": "OG"
+    },
+    "402583877": {
+      "name": "SSS",
+      "pos": 3,
+      "team": "OG"
+    },
+    "181267255": {
+      "name": "OneJey",
+      "pos": 4,
+      "team": "OG"
+    },
+    "100594231": {
+      "name": "skem",
+      "pos": 5,
+      "team": "OG"
+    },
+    "125445069": {
+      "name": "v1olent`",
+      "pos": 1,
+      "team": "Team Lynx"
+    },
+    "40805086": {
+      "name": "mellojul",
+      "pos": 2,
+      "team": "Team Lynx"
+    },
+    "148612029": {
+      "name": "htiviy_vladik",
+      "pos": 3,
+      "team": "Team Lynx"
+    },
+    "276449590": {
+      "name": "QBFY",
+      "pos": 4,
+      "team": "Team Lynx"
+    },
+    "1048617659": {
+      "name": "kreker",
+      "pos": 5,
+      "team": "Team Lynx"
+    },
+    "418942836": {
+      "name": "rincyq",
+      "pos": 1,
+      "team": "Yellow Submarine"
+    },
+    "860145568": {
+      "name": "Rain",
+      "pos": 2,
+      "team": "Yellow Submarine"
+    },
+    "333351042": {
+      "name": "mrls",
+      "pos": 4,
+      "team": "Yellow Submarine"
+    },
+    "1202267677": {
+      "name": "aik",
+      "pos": 5,
+      "team": "Yellow Submarine"
+    },
+    "170896543": {
+      "name": "YSR-04E",
+      "pos": 1,
+      "team": "Team Resilience"
+    },
+    "315272623": {
+      "name": "Echozz",
+      "pos": 2,
+      "team": "Team Resilience"
+    },
+    "145957968": {
+      "name": "niu",
+      "pos": 3,
+      "team": "Team Resilience"
+    },
+    "391423488": {
+      "name": "TK",
+      "pos": 4,
+      "team": "Team Resilience"
+    },
+    "249835593": {
+      "name": "zzq",
+      "pos": 5,
+      "team": "Team Resilience"
+    },
+    "1805510664": {
+      "name": "Parker",
+      "pos": 1,
+      "team": "PlayTime"
+    },
+    "383867949": {
+      "name": "SLATEM$",
+      "pos": 2,
+      "team": "PlayTime"
+    },
+    "395770377": {
+      "name": "Asao",
+      "pos": 4,
+      "team": "PlayTime"
+    },
+    "349310876": {
+      "name": "MoOz",
+      "pos": 5,
+      "team": "PlayTime"
+    },
+    "1092267175": {
+      "name": "WoE",
+      "pos": 1,
+      "team": "CyberHero"
+    },
+    "93526520": {
+      "name": "bb3px",
+      "pos": 3,
+      "team": "CyberHero"
+    },
+    "1682179459": {
+      "name": "sematary",
+      "pos": 4,
+      "team": "CyberHero"
+    },
+    "340421206": {
+      "name": "Htrd",
+      "pos": 5,
+      "team": "CyberHero"
+    },
+    "234119750": {
+      "name": "yowaai",
+      "pos": 1,
+      "team": "IC x Insanity"
+    },
+    "1153798101": {
+      "name": "Ethereal",
+      "pos": 2,
+      "team": "IC x Insanity"
+    },
+    "187123736": {
+      "name": "Norma",
+      "pos": 3,
+      "team": "IC x Insanity"
+    },
+    "1172719712": {
+      "name": "Fernans",
+      "pos": 4,
+      "team": "IC x Insanity"
+    },
+    "343909498": {
+      "name": "Hyuga",
+      "pos": 5,
+      "team": "IC x Insanity"
+    },
+    "140411011": {
+      "name": "jikroy",
+      "pos": 1,
+      "team": "Froglings"
+    },
+    "262476000": {
+      "name": "Stojkov",
+      "pos": 2,
+      "team": "Froglings"
+    },
+    "126212866": {
+      "name": "SabeRLighT-",
+      "pos": 3,
+      "team": "Froglings"
+    },
+    "101356886": {
+      "name": "GH",
+      "pos": 5,
+      "team": "Froglings"
+    },
+    "822519940": {
+      "name": "Mirage`",
+      "pos": 2,
+      "team": "HULIGANI"
+    },
+    "331711578": {
+      "name": "elmo^^",
+      "pos": 3,
+      "team": "HULIGANI"
+    },
+    "206097366": {
+      "name": "queezy",
+      "pos": 4,
+      "team": "HULIGANI"
+    },
+    "122817493": {
+      "name": "Rein",
+      "pos": 5,
+      "team": "HULIGANI"
+    }
+  },
+  "name_positions": {
+    "yuma": {
+      "name": "Yuma",
+      "pos": 1,
+      "team": "GamerLegion"
+    },
+    "rcy": {
+      "name": "RCY",
+      "pos": 2,
+      "team": "GamerLegion"
+    },
+    "fayde": {
+      "name": "Fayde",
+      "pos": 3,
+      "team": "GamerLegion"
+    },
+    "bignum": {
+      "name": "Bignum",
+      "pos": 4,
+      "team": "GamerLegion"
+    },
+    "speeed": {
+      "name": "Speeed",
+      "pos": 5,
+      "team": "GamerLegion"
+    },
+    "ghost": {
+      "name": "Ghost",
+      "pos": 1,
+      "team": "RISE"
+    },
+    "midone": {
+      "name": "MidOne",
+      "pos": 2,
+      "team": "RISE"
+    },
+    "womy": {
+      "name": "womy",
+      "pos": 3,
+      "team": "RISE"
+    },
+    "wota2": {
+      "name": "womy",
+      "pos": 3,
+      "team": "RISE"
+    },
+    "tims": {
+      "name": "TIMS",
+      "pos": 4,
+      "team": "RISE"
+    },
+    "xnova": {
+      "name": "xNova",
+      "pos": 5,
+      "team": "RISE"
+    },
+    "m1cke": {
+      "name": "m1CKe",
+      "pos": 1,
+      "team": "Team Liquid"
+    },
+    "micke": {
+      "name": "m1CKe",
+      "pos": 1,
+      "team": "Team Liquid"
+    },
+    "malr1ne": {
+      "name": "Malr1ne",
+      "pos": 2,
+      "team": "Team Liquid"
+    },
+    "wisper": {
+      "name": "Wisper",
+      "pos": 3,
+      "team": "Team Liquid"
+    },
+    "boxi": {
+      "name": "Boxi",
+      "pos": 4,
+      "team": "Team Liquid"
+    },
+    "tofu": {
+      "name": "tOfu",
+      "pos": 5,
+      "team": "Team Liquid"
+    },
+    "watson": {
+      "name": "watson",
+      "pos": 1,
+      "team": "Team Yandex"
+    },
+    "chira_junior": {
+      "name": "CHIRA_JUNIOR",
+      "pos": 2,
+      "team": "Team Yandex"
+    },
+    "atf": {
+      "name": "ATF",
+      "pos": 3,
+      "team": "Team Yandex"
+    },
+    "ammar_the_f": {
+      "name": "ATF",
+      "pos": 3,
+      "team": "Team Yandex"
+    },
+    "saksa": {
+      "name": "Saksa",
+      "pos": 4,
+      "team": "Team Yandex"
+    },
+    "malady": {
+      "name": "Malady",
+      "pos": 5,
+      "team": "Team Yandex"
+    },
+    "satanic": {
+      "name": "Satanic",
+      "pos": 1,
+      "team": "PARIVISION"
+    },
+    "no[o]ne-": {
+      "name": "No[o]ne-",
+      "pos": 2,
+      "team": "PARIVISION"
+    },
+    "noticed": {
+      "name": "Noticed",
+      "pos": 3,
+      "team": "PARIVISION"
+    },
+    "9class": {
+      "name": "9Class",
+      "pos": 4,
+      "team": "PARIVISION"
+    },
+    "dukalis": {
+      "name": "Dukalis",
+      "pos": 5,
+      "team": "PARIVISION"
+    },
+    "yatoro": {
+      "name": "Yatoro",
+      "pos": 1,
+      "team": "Team Spirit"
+    },
+    "yatoro\u96e8": {
+      "name": "Yatoro",
+      "pos": 1,
+      "team": "Team Spirit"
+    },
+    "raddan": {
+      "name": "Yatoro",
+      "pos": 1,
+      "team": "Team Spirit"
+    },
+    "larl": {
+      "name": "Larl",
+      "pos": 2,
+      "team": "Team Spirit"
+    },
+    "batyuk": {
+      "name": "Batyuk",
+      "pos": 3,
+      "team": "Team Spirit"
+    },
+    "not me": {
+      "name": "not me",
+      "pos": 4,
+      "team": "Team Spirit"
+    },
+    "notme": {
+      "name": "not me",
+      "pos": 4,
+      "team": "Team Spirit"
+    },
+    "rue": {
+      "name": "rue",
+      "pos": 5,
+      "team": "Team Spirit"
+    },
+    "pure": {
+      "name": "Pure",
+      "pos": 1,
+      "team": "1w Team"
+    },
+    "pure~": {
+      "name": "Pure",
+      "pos": 1,
+      "team": "1w Team"
+    },
+    "bzm": {
+      "name": "bzm",
+      "pos": 2,
+      "team": "1w Team"
+    },
+    "33": {
+      "name": "33",
+      "pos": 3,
+      "team": "1w Team"
+    },
+    "ari": {
+      "name": "Ari",
+      "pos": 4,
+      "team": "1w Team"
+    },
+    "whitemon": {
+      "name": "Whitemon",
+      "pos": 5,
+      "team": "1w Team"
+    },
+    "skiter": {
+      "name": "skiter",
+      "pos": 1,
+      "team": "Aurora Gaming"
+    },
+    "mikoto": {
+      "name": "Mikoto",
+      "pos": 2,
+      "team": "Aurora Gaming"
+    },
+    "ws": {
+      "name": "Ws",
+      "pos": 3,
+      "team": "Aurora Gaming"
+    },
+    "mira": {
+      "name": "Mira",
+      "pos": 4,
+      "team": "Aurora Gaming"
+    },
+    "kaori": {
+      "name": "kaori",
+      "pos": 5,
+      "team": "Aurora Gaming"
+    },
+    "kiritych~": {
+      "name": "Kiritych~",
+      "pos": 1,
+      "team": "DO KONCA"
+    },
+    "kiyotaka": {
+      "name": "kiyotaka",
+      "pos": 2,
+      "team": "DO KONCA"
+    },
+    "miero": {
+      "name": "MieRo",
+      "pos": 3,
+      "team": "DO KONCA"
+    },
+    "miero`": {
+      "name": "MieRo",
+      "pos": 3,
+      "team": "DO KONCA"
+    },
+    "save-": {
+      "name": "Save-",
+      "pos": 4,
+      "team": "DO KONCA"
+    },
+    "kataomi`": {
+      "name": "Kataomi`",
+      "pos": 5,
+      "team": "DO KONCA"
+    },
+    "darklord^": {
+      "name": "Darklord^",
+      "pos": 1,
+      "team": "LEGION"
+    },
+    "copy": {
+      "name": "Copy",
+      "pos": 2,
+      "team": "LEGION"
+    },
+    "malik": {
+      "name": "Malik",
+      "pos": 3,
+      "team": "LEGION"
+    },
+    "zayac": {
+      "name": "Zayac",
+      "pos": 4,
+      "team": "LEGION"
+    },
+    "xakoda": {
+      "name": "Xakoda",
+      "pos": 5,
+      "team": "LEGION"
+    },
+    "wits": {
+      "name": "Wits",
+      "pos": 1,
+      "team": "LGD Gaming"
+    },
+    "sumail": {
+      "name": "SumaiL",
+      "pos": 2,
+      "team": "LGD Gaming"
+    },
+    "davai": {
+      "name": "Davai",
+      "pos": 3,
+      "team": "LGD Gaming"
+    },
+    "davai lama": {
+      "name": "Davai",
+      "pos": 3,
+      "team": "LGD Gaming"
+    },
+    "thiolicor": {
+      "name": "Thiolicor",
+      "pos": 4,
+      "team": "LGD Gaming"
+    },
+    "sneyking": {
+      "name": "Sneyking",
+      "pos": 5,
+      "team": "LGD Gaming"
+    },
+    "gotthejuice": {
+      "name": "gotthejuice",
+      "pos": 1,
+      "team": "Natus Vincere"
+    },
+    "niku": {
+      "name": "Niku",
+      "pos": 2,
+      "team": "Natus Vincere"
+    },
+    "pma": {
+      "name": "pma",
+      "pos": 3,
+      "team": "Natus Vincere"
+    },
+    "daze": {
+      "name": "daze",
+      "pos": 4,
+      "team": "Natus Vincere"
+    },
+    "riddys": {
+      "name": "Riddys",
+      "pos": 5,
+      "team": "Natus Vincere"
+    },
+    "jackky": {
+      "name": "JaCkky",
+      "pos": 1,
+      "team": "Team Nemesis"
+    },
+    "ken": {
+      "name": "Ken",
+      "pos": 2,
+      "team": "Team Nemesis"
+    },
+    "jabz": {
+      "name": "Jabz",
+      "pos": 3,
+      "team": "Team Nemesis"
+    },
+    "jhocam": {
+      "name": "Jhocam",
+      "pos": 4,
+      "team": "Team Nemesis"
+    },
+    "narman": {
+      "name": "NARMAN",
+      "pos": 5,
+      "team": "Team Nemesis"
+    },
+    "shiro": {
+      "name": "shiro",
+      "pos": 1,
+      "team": "Team Tidebound"
+    },
+    "nothingtosay": {
+      "name": "NothingToSay",
+      "pos": 2,
+      "team": "Team Tidebound"
+    },
+    "yang": {
+      "name": "Yang",
+      "pos": 3,
+      "team": "Team Tidebound"
+    },
+    "pyw": {
+      "name": "Pyw",
+      "pos": 4,
+      "team": "Team Tidebound"
+    },
+    "y`": {
+      "name": "y`",
+      "pos": 5,
+      "team": "Team Tidebound"
+    },
+    "ame": {
+      "name": "Ame",
+      "pos": 1,
+      "team": "Xtreme Gaming"
+    },
+    "xm": {
+      "name": "Xm",
+      "pos": 2,
+      "team": "Xtreme Gaming"
+    },
+    "zeal": {
+      "name": "zeal",
+      "pos": 3,
+      "team": "Xtreme Gaming"
+    },
+    "xinq": {
+      "name": "XinQ",
+      "pos": 4,
+      "team": "Xtreme Gaming"
+    },
+    "boboka": {
+      "name": "BoBoKa",
+      "pos": 5,
+      "team": "Xtreme Gaming"
+    },
+    "natsumi": {
+      "name": "Natsumi",
+      "pos": 1,
+      "team": "OG"
+    },
+    "natsumi-": {
+      "name": "Natsumi",
+      "pos": 1,
+      "team": "OG"
+    },
+    "topson": {
+      "name": "Topson",
+      "pos": 2,
+      "team": "OG"
+    },
+    "sss": {
+      "name": "SSS",
+      "pos": 3,
+      "team": "OG"
+    },
+    "onejey": {
+      "name": "OneJey",
+      "pos": 4,
+      "team": "OG"
+    },
+    "skem": {
+      "name": "skem",
+      "pos": 5,
+      "team": "OG"
+    },
+    "v1olent`": {
+      "name": "v1olent`",
+      "pos": 1,
+      "team": "Team Lynx"
+    },
+    "mellojul": {
+      "name": "mellojul",
+      "pos": 2,
+      "team": "Team Lynx"
+    },
+    "htiviy_vladik": {
+      "name": "htiviy_vladik",
+      "pos": 3,
+      "team": "Team Lynx"
+    },
+    "qbfy": {
+      "name": "QBFY",
+      "pos": 4,
+      "team": "Team Lynx"
+    },
+    "kreker": {
+      "name": "kreker",
+      "pos": 5,
+      "team": "Team Lynx"
+    },
+    "rincyq": {
+      "name": "rincyq",
+      "pos": 1,
+      "team": "Yellow Submarine"
+    },
+    "rain": {
+      "name": "Rain",
+      "pos": 2,
+      "team": "Yellow Submarine"
+    },
+    "vazya": {
+      "name": "Vazya",
+      "pos": 3,
+      "team": "Yellow Submarine"
+    },
+    "mrls": {
+      "name": "mrls",
+      "pos": 4,
+      "team": "Yellow Submarine"
+    },
+    "aik": {
+      "name": "aik",
+      "pos": 5,
+      "team": "Yellow Submarine"
+    },
+    "ysr-04e": {
+      "name": "YSR-04E",
+      "pos": 1,
+      "team": "Team Resilience"
+    },
+    "echozz": {
+      "name": "Echozz",
+      "pos": 2,
+      "team": "Team Resilience"
+    },
+    "niu": {
+      "name": "niu",
+      "pos": 3,
+      "team": "Team Resilience"
+    },
+    "tk": {
+      "name": "TK",
+      "pos": 4,
+      "team": "Team Resilience"
+    },
+    "zzq": {
+      "name": "zzq",
+      "pos": 5,
+      "team": "Team Resilience"
+    },
+    "parker": {
+      "name": "Parker",
+      "pos": 1,
+      "team": "PlayTime"
+    },
+    "slatem$": {
+      "name": "SLATEM$",
+      "pos": 2,
+      "team": "PlayTime"
+    },
+    "frank": {
+      "name": "Frank",
+      "pos": 3,
+      "team": "PlayTime"
+    },
+    "asao": {
+      "name": "Asao",
+      "pos": 4,
+      "team": "PlayTime"
+    },
+    "mooz": {
+      "name": "MoOz",
+      "pos": 5,
+      "team": "PlayTime"
+    },
+    "woe": {
+      "name": "WoE",
+      "pos": 1,
+      "team": "CyberHero"
+    },
+    "ainkrad": {
+      "name": "Ainkrad",
+      "pos": 2,
+      "team": "CyberHero"
+    },
+    "bb3px": {
+      "name": "bb3px",
+      "pos": 3,
+      "team": "CyberHero"
+    },
+    "sematary": {
+      "name": "sematary",
+      "pos": 4,
+      "team": "CyberHero"
+    },
+    "htrd": {
+      "name": "Htrd",
+      "pos": 5,
+      "team": "CyberHero"
+    },
+    "yowaai": {
+      "name": "yowaai",
+      "pos": 1,
+      "team": "IC x Insanity"
+    },
+    "ethereal": {
+      "name": "Ethereal",
+      "pos": 2,
+      "team": "IC x Insanity"
+    },
+    "norma": {
+      "name": "Norma",
+      "pos": 3,
+      "team": "IC x Insanity"
+    },
+    "fernans": {
+      "name": "Fernans",
+      "pos": 4,
+      "team": "IC x Insanity"
+    },
+    "hyuga": {
+      "name": "Hyuga",
+      "pos": 5,
+      "team": "IC x Insanity"
+    },
+    "jikroy": {
+      "name": "jikroy",
+      "pos": 1,
+      "team": "Froglings"
+    },
+    "stojkov": {
+      "name": "Stojkov",
+      "pos": 2,
+      "team": "Froglings"
+    },
+    "saberlight-": {
+      "name": "SabeRLighT-",
+      "pos": 3,
+      "team": "Froglings"
+    },
+    "saberlight": {
+      "name": "SabeRLighT-",
+      "pos": 3,
+      "team": "Froglings"
+    },
+    "xsvampire": {
+      "name": "xsvampire",
+      "pos": 4,
+      "team": "Froglings"
+    },
+    "gh": {
+      "name": "GH",
+      "pos": 5,
+      "team": "Froglings"
+    },
+    "ta2000": {
+      "name": "TA2000",
+      "pos": 1,
+      "team": "HULIGANI"
+    },
+    "mirage`": {
+      "name": "Mirage`",
+      "pos": 2,
+      "team": "HULIGANI"
+    },
+    "elmo^^": {
+      "name": "elmo^^",
+      "pos": 3,
+      "team": "HULIGANI"
+    },
+    "elmo": {
+      "name": "elmo^^",
+      "pos": 3,
+      "team": "HULIGANI"
+    },
+    "seraphicyy": {
+      "name": "elmo^^",
+      "pos": 3,
+      "team": "HULIGANI"
+    },
+    "queezy": {
+      "name": "queezy",
+      "pos": 4,
+      "team": "HULIGANI"
+    },
+    "rein": {
+      "name": "Rein",
+      "pos": 5,
+      "team": "HULIGANI"
+    }
+  }
+}

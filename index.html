@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DreamLeague S30 — Team Scout &amp; Draft Lab</title>
+  <script src="./tailwindcss.js"></script>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./common.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <nav class="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <a href="./index.html" class="font-bold text-[var(--primary)] mr-1.5 whitespace-nowrap tracking-tight">DL30 Draft Lab</a>
+        <a href="./index.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold">Team Scout</a>
+        <a href="./simulator.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Draft Simulator</a>
+        <a href="./meta.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Tournament Meta</a>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="dl30-live-pill" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">Loading DL30…</span>
+        <button id="dl30-theme-toggle" type="button" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-mono">☀ Light</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-4 min-w-0">
+    <!-- COMPACT TEAM SELECTOR BAR -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <label class="font-semibold text-[var(--muted-foreground)]">Team:</label>
+        <select id="team-select" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold text-xs"></select>
+        <div id="team-quick-stats" class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--muted-foreground)]"></div>
+      </div>
+      <a id="btn-sim-team" href="./simulator.html" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs hover:opacity-90 shrink-0">Draft Simulator →</a>
+    </section>
+
+    <!-- SUB-TABS -->
+    <div class="flex items-center gap-1 border-b border-[var(--border)] overflow-x-auto whitespace-nowrap">
+      <button class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-tab="overview" data-active="true">Pools &amp; Overview</button>
+      <button class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-tab="heroes" data-active="false">Hero Analytics</button>
+      <button class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-tab="combos" data-active="false">Hero Combos</button>
+      <button class="tab-btn px-3 sm:px-4 py-2 text-xs sm:text-sm border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-tab="matches" data-active="false">Match Log</button>
+    </div>
+
+    <!-- EMPTY / WAITING BANNER (shown only if selected team has 0 DL30 maps yet) -->
+    <div id="zero-games-note" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 text-xs text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2">
+      <span><strong class="text-[var(--foreground)]">0 completed DreamLeague S30 maps yet</strong> for this team. Showing verified P1–P5 roster — pools, combos, and hero analytics will populate automatically every 20 min as matches finish on OpenDota (<span class="font-mono">league #20635</span>).</span>
+      <a href="./meta.html" class="text-[var(--primary)] font-semibold hover:underline shrink-0">View Tournament Meta →</a>
+    </div>
+
+    <!-- TAB 1: POOLS & OVERVIEW -->
+    <section id="panel-overview" class="space-y-4">
+      <div id="pools-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+      <div id="overview-quadrants" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- TAB 2: HERO ANALYTICS -->
+    <section id="panel-heroes" class="hidden space-y-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)]" data-hcat="pn" data-active="true">Picked</button>
+          <button class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)]" data-hcat="bn" data-active="false">Own Bans</button>
+          <button class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)]" data-hcat="vn" data-active="false">Picked vs</button>
+          <button class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)]" data-hcat="ob" data-active="false">Respect Bans vs</button>
+          <button class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)]" data-hcat="all" data-active="false">All Contested</button>
+        </div>
+        <input id="hero-search" type="text" placeholder="Filter hero..." class="w-40 sm:w-52 px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+      </div>
+      <div id="hero-drilldown" class="hidden bg-[var(--card)] border border-[var(--primary)] rounded-xl p-3 space-y-2"></div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead id="hero-thead" class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]"></thead>
+            <tbody id="hero-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HERO COMBOS (COMPACT 4-COL) -->
+    <section id="panel-combos" class="hidden space-y-2.5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold" data-ctype="duo" data-active="true">Duos (2)</button>
+          <button class="pill-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold" data-ctype="trio" data-active="false">Trios (3)</button>
+          <input id="combo-search" type="text" placeholder="Filter hero..." class="w-36 sm:w-48 px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+        <span id="combo-count-label" class="text-[var(--muted-foreground)] font-mono"></span>
+      </div>
+      <div id="combo-drilldown" class="hidden bg-[var(--card)] border border-[var(--primary)] rounded-xl p-3 space-y-2"></div>
+      <div id="combos-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1.5"></div>
+    </section>
+
+    <!-- TAB 4: MATCH LOG -->
+    <section id="panel-matches" class="hidden space-y-2.5">
+      <div id="matches-list" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <script>
+    DL30.initThemeToggle();
+    const { esc, pct, fmtDur } = DL30;
+    let DATA = null, ICONS = {};
+    const state = {
+      teamId: null,
+      tab: 'overview',
+      hcat: 'pn',
+      hsearch: '',
+      ctype: 'duo',
+      csearch: '',
+    };
+
+    const heroImg = (h, cls = 'w-10 h-6', isBan = false) => ICONS[h]
+      ? `<img src="${ICONS[h]}" alt="${esc(h)}" class="${cls} rounded object-cover border border-[var(--border)] shrink-0 ${isBan ? 'ban-portrait' : ''}" loading="lazy" />`
+      : `<span class="${cls} rounded bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-[9px] font-mono text-[var(--muted-foreground)] shrink-0">${esc((h||'?').slice(0,2))}</span>`;
+
+    function getTeam() { return DATA.teams[state.teamId]; }
+
+    function populateTeams() {
+      const sel = document.getElementById('team-select');
+      const list = Object.values(DATA.teams).sort((a, b) => {
+        if ((b.games > 0) !== (a.games > 0)) return b.games - a.games;
+        if (b.games !== a.games) return b.games - a.games;
+        if (a.id === 'gamerlegion') return -1;
+        if (b.id === 'gamerlegion') return 1;
+        return a.name.localeCompare(b.name);
+      });
+      sel.innerHTML = list.map(t => `<option value="${esc(t.id)}">${esc(t.name)} (${t.games}g${t.games ? ` • ${t.wins}-${t.losses}` : ''})</option>`).join('');
+      const qTeam = new URLSearchParams(location.search).get('team');
+      if (qTeam && DATA.teams[qTeam]) state.teamId = qTeam;
+      else if (DATA.teams.gamerlegion) state.teamId = 'gamerlegion';
+      else state.teamId = list[0]?.id;
+      sel.value = state.teamId;
+    }
+
+    function renderAll() {
+      const t = getTeam();
+      if (!t) return;
+      document.getElementById('zero-games-note').classList.toggle('hidden', t.games > 0);
+      const simHref = t.id === 'gamerlegion' ? './simulator.html?ally=gamerlegion&opp=rise' : `./simulator.html?ally=gamerlegion&opp=${encodeURIComponent(t.id)}`;
+      document.getElementById('btn-sim-team').href = simHref;
+      document.getElementById('btn-sim-team').textContent = t.id === 'gamerlegion' ? 'Draft Simulator →' : `Simulate GL vs ${t.tag} →`;
+
+      const statsEl = document.getElementById('team-quick-stats');
+      if (t.games > 0) {
+        statsEl.innerHTML = `
+          <span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-semibold">${t.wins}W–${t.losses}L (${pct(t.wins, t.games)}%)</span>
+          <span>Rad ${t.rad_w}-${t.rad_g - t.rad_w} / Dire ${t.dire_w}-${t.dire_g - t.dire_w}</span>
+          <span>• 1st ${t.fp_w}-${t.fp_g - t.fp_w} / 2nd ${t.sp_w}-${t.sp_g - t.sp_w}</span>
+          <span>• Avg ${fmtDur(t.avg_dur)}</span>`;
+      } else {
+        statsEl.innerHTML = `<span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">0g played</span>`;
+      }
+
+      renderOverview(t);
+      renderHeroes(t);
+      renderCombos(t);
+      renderMatches(t);
+    }
+
+    function renderOverview(t) {
+      // 5 Player Pool Cards
+      document.getElementById('pools-grid').innerHTML = [1, 2, 3, 4, 5].map(pos => {
+        const pname = (t.roster && t.roster[String(pos)]) || `Pos ${pos}`;
+        const entries = (t.pools && t.pools[String(pos)]) || [];
+        return `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-2 min-w-0">
+            <div class="flex items-center justify-between gap-1 pb-1.5 border-b border-[var(--border)]">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono font-bold text-[11px]">P${pos}</span>
+                <span class="font-bold text-xs truncate">${esc(pname)}</span>
+              </div>
+              <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${entries.length}h</span>
+            </div>
+            <div class="space-y-1">
+              ${entries.length ? entries.slice(0, 10).map(e => {
+                const wr = pct(e.w, e.n);
+                const cls = wr >= 60 ? 'text-[var(--success)]' : wr <= 40 ? 'text-[var(--error)]' : 'text-[var(--foreground)]';
+                return `
+                  <div class="flex items-center justify-between gap-1.5 px-1.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs" title="${esc(e.h)} • KDA ${esc(e.kda)} • ${e.gpm} GPM">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      ${heroImg(e.h, 'w-8 h-5')}
+                      <span class="truncate font-medium">${esc(e.h)}</span>
+                    </div>
+                    <span class="font-mono text-[11px] font-semibold shrink-0 ${cls}">${e.w}-${e.l}</span>
+                  </div>`;
+              }).join('') : `<div class="text-[11px] text-[var(--muted-foreground)] py-2 text-center">No DL30 picks yet</div>`}
+            </div>
+          </div>`;
+      }).join('');
+
+      // 4 Quadrants (Top Picks / Own Bans / Picked vs / Respect Bans vs)
+      const qEl = document.getElementById('overview-quadrants');
+      if (!t.games) {
+        qEl.innerHTML = '';
+        return;
+      }
+      const heroesArr = Object.entries(t.heroes).map(([h, st]) => ({ h, ...st }));
+      const quads = [
+        { title: `Top ${t.tag} Picks`, key: 'pn', color: 'var(--primary)', showWR: true, isBan: false },
+        { title: `Top ${t.tag} Own Bans`, key: 'bn', color: 'var(--chart-2)', showWR: false, isBan: true },
+        { title: `Top Picked vs ${t.tag}`, key: 'vn', color: 'var(--warning)', showWR: 'vs', isBan: false },
+        { title: `Top Respect Bans vs ${t.tag}`, key: 'ob', color: 'var(--error)', showWR: false, isBan: true },
+      ];
+      qEl.innerHTML = quads.map(cfg => {
+        const top = heroesArr.filter(r => r[cfg.key] > 0).sort((a, b) => b[cfg.key] - a[cfg.key] || a.h.localeCompare(b.h)).slice(0, 7);
+        const maxC = top[0]?.[cfg.key] || 1;
+        return `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs"><span class="font-bold">${cfg.title}</span><span class="font-mono text-[var(--muted-foreground)]">${t.games}g</span></div>
+            <div class="space-y-1.5">
+              ${top.length ? top.map(r => {
+                const cnt = r[cfg.key];
+                const rec = cfg.showWR === true ? `• ${r.pw}–${r.pl}` : cfg.showWR === 'vs' ? `• Opp ${r.vw}–${r.vl}` : '';
+                return `
+                  <div class="flex items-center gap-2 text-xs">
+                    <span class="relative inline-block w-10 h-6 rounded overflow-hidden shrink-0 ${cfg.isBan ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full', cfg.isBan)}</span>
+                    <div class="flex-1 min-w-0 space-y-0.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-medium truncate">${esc(r.h)}</span>
+                        <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0"><strong class="text-[var(--foreground)]">${cnt}</strong> (${pct(cnt, t.games)}%) ${rec}</span>
+                      </div>
+                      <div class="w-full h-1.5 rounded-full bg-[var(--background)] overflow-hidden"><div class="h-full rounded-full" style="width:${Math.round((cnt / maxC) * 100)}%; background-color:${cfg.color}"></div></div>
+                    </div>
+                  </div>`;
+              }).join('') : `<div class="text-xs text-[var(--muted-foreground)]">None yet</div>`}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderHeroes(t) {
+      const q = state.hsearch.trim().toLowerCase();
+      const head = document.getElementById('hero-thead');
+      const body = document.getElementById('hero-tbody');
+      const drill = document.getElementById('hero-drilldown');
+      drill.classList.add('hidden');
+
+      const rows = Object.entries(t.heroes).map(([h, st]) => ({
+        h, ...st, total: st.pn + st.bn + st.vn + st.ob,
+      })).filter(r => (!q || r.h.toLowerCase().includes(q)) && (state.hcat === 'all' ? r.total > 0 : r[state.hcat] > 0));
+
+      const sortKey = state.hcat === 'all' ? 'total' : state.hcat;
+      rows.sort((a, b) => b[sortKey] - a[sortKey] || a.h.localeCompare(b.h));
+
+      if (state.hcat === 'all') {
+        head.innerHTML = `<tr>
+          <th class="px-3 py-2">Hero</th><th class="px-3 py-2">Contested</th>
+          <th class="px-3 py-2">${esc(t.tag)} Picked</th><th class="px-3 py-2">${esc(t.tag)} Banned</th>
+          <th class="px-3 py-2">Picked vs</th><th class="px-3 py-2">Banned vs</th>
+        </tr>`;
+        body.innerHTML = rows.map(r => `
+          <tr class="hover:bg-[var(--background)] cursor-pointer" data-dh="${esc(r.h)}">
+            <td class="px-3 py-1.5 font-medium"><div class="flex items-center gap-2">${heroImg(r.h, 'w-10 h-6')}<span>${esc(r.h)}</span></div></td>
+            <td class="px-3 py-1.5 font-mono font-semibold">${r.total} <span class="text-[var(--muted-foreground)]">(${pct(r.total, t.games)}%)</span></td>
+            <td class="px-3 py-1.5 font-mono">${r.pn ? `${r.pn} (${r.pw}-${r.pl})` : '—'}</td>
+            <td class="px-3 py-1.5 font-mono">${r.bn || '—'}</td>
+            <td class="px-3 py-1.5 font-mono">${r.vn ? `${r.vn} (${r.vw}-${r.vl})` : '—'}</td>
+            <td class="px-3 py-1.5 font-mono">${r.ob || '—'}</td>
+          </tr>`).join('') || `<tr><td colspan="6" class="px-4 py-6 text-center text-[var(--muted-foreground)]">No hero data yet for ${esc(t.name)}.</td></tr>`;
+      } else {
+        const isBan = state.hcat === 'bn' || state.hcat === 'ob';
+        head.innerHTML = `<tr>
+          <th class="px-3 py-2">Hero</th><th class="px-3 py-2">Count / ${t.games}g</th>
+          ${state.hcat === 'pn' ? '<th class="px-3 py-2">Record</th><th class="px-3 py-2">Ph1 / Ph3</th><th class="px-3 py-2">Positions</th>' : ''}
+          ${state.hcat === 'vn' ? '<th class="px-3 py-2">Opp Record vs ' + esc(t.tag) + '</th>' : ''}
+        </tr>`;
+        body.innerHTML = rows.map(r => {
+          const cnt = r[state.hcat];
+          const wr = state.hcat === 'pn' ? pct(r.pw, r.pn) : state.hcat === 'vn' ? pct(r.vw, r.vn) : 0;
+          const posTxt = Object.entries(r.pos || {}).sort((a, b) => b[1] - a[1]).map(([p, c]) => `P${p}:${c}`).join(' ');
+          return `
+            <tr class="hover:bg-[var(--background)] cursor-pointer" data-dh="${esc(r.h)}">
+              <td class="px-3 py-1.5 font-medium"><div class="flex items-center gap-2"><span class="relative inline-block w-10 h-6 rounded overflow-hidden shrink-0 ${isBan ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full', isBan)}</span><span>${esc(r.h)}</span></div></td>
+              <td class="px-3 py-1.5 font-mono font-semibold">${cnt} <span class="text-[var(--muted-foreground)]">(${pct(cnt, t.games)}%)</span></td>
+              ${state.hcat === 'pn' ? `<td class="px-3 py-1.5 font-mono ${wr >= 60 ? 'text-[var(--success)]' : wr <= 40 ? 'text-[var(--error)]' : ''}">${r.pw}W–${r.pl}L (${wr}%)</td><td class="px-3 py-1.5 font-mono text-[var(--muted-foreground)]">P1:${r.p1} / P3:${r.p3}</td><td class="px-3 py-1.5 font-mono text-[var(--muted-foreground)]">${esc(posTxt)}</td>` : ''}
+              ${state.hcat === 'vn' ? `<td class="px-3 py-1.5 font-mono ${wr >= 60 ? 'text-[var(--error)]' : ''}">${r.vw}W–${r.vl}L (${wr}%)</td>` : ''}
+            </tr>`;
+        }).join('') || `<tr><td colspan="5" class="px-4 py-6 text-center text-[var(--muted-foreground)]">No heroes recorded in this category yet.</td></tr>`;
+      }
+
+      body.querySelectorAll('tr[data-dh]').forEach(tr => tr.addEventListener('click', () => {
+        const h = tr.dataset.dh;
+        const hits = (t.matches || []).map(m => ({ m, d: (m.draft || []).find(x => x.h === h) })).filter(x => x.d);
+        drill.classList.remove('hidden');
+        drill.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
+            <div class="flex items-center gap-2">${heroImg(h, 'w-12 h-7')}<span class="font-bold text-sm">${esc(h)}</span><span class="text-xs font-mono text-[var(--muted-foreground)]">${hits.length} DL30 maps</span></div>
+            <button type="button" id="close-hd" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-xs">Close ✕</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+            ${hits.map(({ m, d }) => `
+              <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)] space-y-0.5">
+                <div class="flex items-center justify-between"><span class="font-semibold">vs ${esc(m.opp)} (${esc(m.date)})</span><span class="font-mono font-bold ${m.win ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${m.win ? 'WIN' : 'LOSS'}</span></div>
+                <div class="text-[11px] font-mono text-[var(--muted-foreground)]">${d.by === 'team' ? t.tag : m.opp_tag} ${d.t === 'P' ? 'Pick' : 'Ban'} #${d.o} (Ph${d.p})${d.pl ? ` • ${esc(d.pl)} P${d.pos} (${esc(d.kda)})` : ''}</div>
+              </div>`).join('')}
+          </div>`;
+        document.getElementById('close-hd').addEventListener('click', () => drill.classList.add('hidden'));
+      }));
+    }
+
+    function renderCombos(t) {
+      const q = state.csearch.trim().toLowerCase();
+      const src = state.ctype === 'duo' ? (t.duos || []) : (t.trios || []);
+      const list = src.filter(c => !q || c.items.some(it => it.h.toLowerCase().includes(q)));
+      document.getElementById('combo-count-label').textContent = `${list.length} ${state.ctype === 'duo' ? '2-hero' : '3-hero'} combos (Hero+Pos) • click to inspect`;
+      document.getElementById('combo-drilldown').classList.add('hidden');
+      const grid = document.getElementById('combos-grid');
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center text-xs text-[var(--muted-foreground)]">No 2+ game ${state.ctype === 'duo' ? 'duos' : 'trios'} yet for ${esc(t.name)}.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map((c, idx) => {
+        const wr = pct(c.w, c.n);
+        const cls = wr >= 65 ? 'text-[var(--success)]' : wr <= 40 ? 'text-[var(--error)]' : 'text-[var(--foreground)]';
+        const shortNames = c.items.map(it => it.h.split(' ')[0]).join(' + ');
+        const title = `${c.items.map(it => `${it.h} (P${it.pos})`).join(' + ')} — ${c.w}W–${c.l}L (${wr}%)`;
+        const portraits = c.items.map(it => `
+          <span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)] shrink-0">
+            ${heroImg(it.h, 'w-full h-full')}
+            <span class="absolute top-0 right-0 px-0.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-mono text-[9px] leading-tight">P${it.pos}</span>
+          </span>`).join('<span class="text-[10px] font-bold text-[var(--muted-foreground)]">+</span>');
+        return `
+          <div class="combo-card bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-lg px-2 py-1.5 flex items-center justify-between gap-1.5 cursor-pointer min-w-0" data-cidx="${idx}" title="${esc(title)}">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <div class="flex items-center gap-0.5 shrink-0">${portraits}</div>
+              <span class="text-[11px] font-medium truncate leading-tight">${esc(shortNames)}</span>
+            </div>
+            <span class="font-mono text-[11px] font-semibold shrink-0 ${cls}">${c.w}–${c.l}</span>
+          </div>`;
+      }).join('');
+
+      grid.querySelectorAll('.combo-card').forEach(card => card.addEventListener('click', () => {
+        const c = list[Number(card.dataset.cidx)];
+        const box = document.getElementById('combo-drilldown');
+        const matches = (t.matches || []).filter(m => c.items.every(it => (m.draft || []).some(d => d.by === 'team' && d.t === 'P' && d.h === it.h && d.pos === it.pos)));
+        box.classList.remove('hidden');
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)] text-xs">
+            <span class="font-bold">${c.items.map(it => `${esc(it.h)} (P${it.pos})`).join(' + ')} <span class="font-mono text-[var(--muted-foreground)] ml-1">${c.w}W–${c.l}L</span></span>
+            <button type="button" id="close-cd" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">Close ✕</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+            ${matches.map(m => {
+              const picks = (m.draft || []).filter(d => d.by === 'team' && d.t === 'P').sort((a, b) => (a.pos || 9) - (b.pos || 9));
+              return `
+                <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)] space-y-1">
+                  <div class="flex items-center justify-between"><span class="font-semibold">vs ${esc(m.opp)} (${esc(m.date)})</span><span class="font-mono font-bold ${m.win ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${m.win ? 'WIN' : 'LOSS'} ${esc(m.score)}</span></div>
+                  <div class="flex items-center gap-1">${picks.map(d => `<span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)]">${heroImg(d.h, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-0.5 bg-black/75 text-white font-mono text-[9px] leading-none">P${d.pos}</span></span>`).join('')}</div>
+                </div>`;
+            }).join('')}
+          </div>`;
+        document.getElementById('close-cd').addEventListener('click', () => box.classList.add('hidden'));
+      }));
+    }
+
+    function renderMatches(t) {
+      const listEl = document.getElementById('matches-list');
+      if (!t.matches || !t.matches.length) {
+        listEl.innerHTML = `<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center text-xs text-[var(--muted-foreground)]">No completed DL30 maps yet for ${esc(t.name)}.</div>`;
+        return;
+      }
+      listEl.innerHTML = t.matches.map(m => {
+        const tPicks = m.draft.filter(d => d.by === 'team' && d.t === 'P').sort((a, b) => (a.pos || 9) - (b.pos || 9));
+        const oPicks = m.draft.filter(d => d.by === 'opp' && d.t === 'P');
+        const tBans = m.draft.filter(d => d.by === 'team' && d.t === 'B');
+        const oBans = m.draft.filter(d => d.by === 'opp' && d.t === 'B');
+        return `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded font-mono font-bold ${m.win ? 'bg-[var(--success)]/15 text-[var(--success)]' : 'bg-[var(--error)]/15 text-[var(--error)]'}">${m.win ? 'WIN' : 'LOSS'}</span>
+                <span class="font-bold">${esc(t.name)} vs ${esc(m.opp)}</span>
+                <span class="font-mono text-[var(--muted-foreground)]">${esc(m.score)} • ${fmtDur(m.dur)} • ${esc(m.side)} • ${m.fp ? '1st Pick' : '2nd Pick'}</span>
+              </div>
+              <span class="font-mono text-[11px] text-[var(--muted-foreground)]">${esc(m.date)} • #${m.id}</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <div class="text-[11px] font-semibold text-[var(--primary)]">${esc(t.tag)} Picks &amp; Bans</div>
+                <div class="flex flex-wrap gap-1">${tPicks.map(d => `<span class="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]" title="${esc(d.h)} (${esc(d.pl)} ${esc(d.kda)})">${heroImg(d.h, 'w-9 h-5')}<span class="font-mono text-[10px]">P${d.pos}</span></span>`).join('')}</div>
+                <div class="flex flex-wrap gap-1">${tBans.map(d => `<span class="relative inline-block w-8 h-5 rounded overflow-hidden ban-slash" title="Ban #${d.o}: ${esc(d.h)}">${heroImg(d.h, 'w-full h-full', true)}</span>`).join('')}</div>
+              </div>
+              <div class="space-y-1">
+                <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${esc(m.opp_tag)} Picks &amp; Bans</div>
+                <div class="flex flex-wrap gap-1">${oPicks.map(d => `<span class="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]" title="${esc(d.h)}">${heroImg(d.h, 'w-9 h-5')}<span class="font-mono text-[10px] text-[var(--muted-foreground)]">#${d.o}</span></span>`).join('')}</div>
+                <div class="flex flex-wrap gap-1">${oBans.map(d => `<span class="relative inline-block w-8 h-5 rounded overflow-hidden ban-slash" title="Ban #${d.o}: ${esc(d.h)}">${heroImg(d.h, 'w-full h-full', true)}</span>`).join('')}</div>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Event wiring
+    document.getElementById('team-select').addEventListener('change', e => {
+      state.teamId = e.target.value;
+      try { history.replaceState(null, '', `?team=${encodeURIComponent(state.teamId)}`); } catch (err) {}
+      renderAll();
+    });
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.dataset.active = (b === btn));
+      ['overview', 'heroes', 'combos', 'matches'].forEach(t => document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== state.tab));
+    }));
+    document.querySelectorAll('.pill-btn[data-hcat]').forEach(btn => btn.addEventListener('click', () => {
+      state.hcat = btn.dataset.hcat;
+      document.querySelectorAll('.pill-btn[data-hcat]').forEach(b => b.dataset.active = (b === btn));
+      renderHeroes(getTeam());
+    }));
+    document.getElementById('hero-search').addEventListener('input', e => { state.hsearch = e.target.value; renderHeroes(getTeam()); });
+    document.querySelectorAll('.pill-btn[data-ctype]').forEach(btn => btn.addEventListener('click', () => {
+      state.ctype = btn.dataset.ctype;
+      document.querySelectorAll('.pill-btn[data-ctype]').forEach(b => b.dataset.active = (b === btn));
+      renderCombos(getTeam());
+    }));
+    document.getElementById('combo-search').addEventListener('input', e => { state.csearch = e.target.value; renderCombos(getTeam()); });
+
+    DL30.loadAll().then(({ dl30, icons }) => {
+      DATA = dl30; ICONS = icons;
+      populateTeams();
+      renderAll();
+    }).catch(err => {
+      document.getElementById('dl30-live-pill').textContent = 'Load error';
+      console.error(err);
+    });
+  </script>
+</body>
+</html>

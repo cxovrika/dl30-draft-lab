@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DreamLeague S30 — Live Tournament Meta</title>
+  <script src="./tailwindcss.js"></script>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./common.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <nav class="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <a href="./index.html" class="font-bold text-[var(--primary)] mr-1.5 whitespace-nowrap tracking-tight">DL30 Draft Lab</a>
+        <a href="./index.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Team Scout</a>
+        <a href="./simulator.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Draft Simulator</a>
+        <a href="./meta.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold">Tournament Meta</a>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="dl30-live-pill" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">Loading DL30…</span>
+        <button id="dl30-theme-toggle" type="button" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-mono">☀ Light</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- KPI STRIP -->
+    <section id="meta-kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-2.5"></section>
+
+    <!-- 24-TEAM ROSTER & STANDINGS DIRECTORY -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-bold">DreamLeague S30 Teams (24) — Click any team to scout</span>
+        <input id="team-filter" type="text" placeholder="Filter team or player..." class="w-44 sm:w-56 px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+      </div>
+      <div id="teams-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+    </section>
+
+    <!-- HERO META TABLE + RECENT MAPS -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="px-3 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="font-bold">Patch 7.42a Hero Meta (DL30)</span>
+          <input id="meta-hero-search" type="text" placeholder="Search hero..." class="w-40 px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <tr>
+                <th class="px-2.5 py-2 cursor-pointer" data-msort="h">Hero</th>
+                <th class="px-2.5 py-2 cursor-pointer" data-msort="total">Contested</th>
+                <th class="px-2.5 py-2 cursor-pointer" data-msort="picks">Picks</th>
+                <th class="px-2.5 py-2 cursor-pointer" data-msort="bans">Bans</th>
+                <th class="px-2.5 py-2 cursor-pointer" data-msort="p1_bans">P1 Bans</th>
+                <th class="px-2.5 py-2 cursor-pointer" data-msort="wr">Win%</th>
+                <th class="px-2.5 py-2">Pos</th>
+              </tr>
+            </thead>
+            <tbody id="meta-hero-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="xl:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold">Latest Completed Maps</span>
+          <span class="font-mono text-[11px] text-[var(--muted-foreground)]">OpenDota #20635</span>
+        </div>
+        <div id="recent-maps" class="space-y-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    DL30.initThemeToggle();
+    const { esc, pct, fmtDur } = DL30;
+    let DATA = null, ICONS = {};
+    let mSort = 'total', mDir = 'desc', hSearch = '', tSearch = '';
+
+    const heroImg = (h, cls = 'w-9 h-5') => ICONS[h]
+      ? `<img src="${ICONS[h]}" alt="${esc(h)}" class="${cls} rounded object-cover border border-[var(--border)] shrink-0" loading="lazy" />`
+      : `<span class="${cls} rounded bg-[var(--background)] border border-[var(--border)] inline-block shrink-0"></span>`;
+
+    function renderKpis() {
+      const m = DATA.tournament_meta;
+      const n = m.total_maps;
+      const cards = [
+        ['Maps Synced', `${n}`, `${DATA.meta.total_teams_active}/${DATA.meta.total_teams_roster} teams active`],
+        ['Radiant Win%', n ? `${pct(m.rad_wins, n)}%` : '—', n ? `${m.rad_wins}W–${m.dire_wins}L` : 'Waiting for Day 1'],
+        ['1st Pick Win%', n ? `${pct(m.fp_wins, n)}%` : '—', n ? `${m.fp_wins}W–${m.sp_wins}L` : 'Patch 7.42a'],
+        ['Avg Duration', fmtDur(m.avg_dur), `League #${DATA.meta.league_id}`],
+        ['Heroes Contested', `${m.heroes.length}`, `of ${DATA.heroes.length} total`],
+      ];
+      document.getElementById('meta-kpis').innerHTML = cards.map(([l, v, s]) => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-[11px] text-[var(--muted-foreground)]">${l}</div>
+          <div class="text-xl font-bold font-mono mt-0.5">${v}</div>
+          <div class="text-[11px] font-mono text-[var(--muted-foreground)]">${s}</div>
+        </div>`).join('');
+    }
+
+    function renderTeams() {
+      const q = tSearch.trim().toLowerCase();
+      const list = Object.values(DATA.teams).filter(t => {
+        if (!q) return true;
+        return t.name.toLowerCase().includes(q) || t.tag.toLowerCase().includes(q) || Object.values(t.roster || {}).some(p => p.toLowerCase().includes(q));
+      }).sort((a, b) => b.wins - a.wins || b.games - a.games || a.name.localeCompare(b.name));
+
+      document.getElementById('teams-grid').innerHTML = list.map(t => `
+        <a href="./index.html?team=${encodeURIComponent(t.id)}" class="block p-2.5 rounded-lg bg-[var(--background)] border ${t.id === 'gamerlegion' ? 'border-[var(--primary)]/60' : 'border-[var(--border)] hover:border-[var(--primary)]'} transition-colors space-y-1 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold truncate ${t.id === 'gamerlegion' ? 'text-[var(--primary)]' : ''}">${esc(t.name)}</span>
+            <span class="font-mono text-[11px] shrink-0 ${t.games ? 'text-[var(--foreground)] font-semibold' : 'text-[var(--muted-foreground)]'}">${t.games ? `${t.wins}–${t.losses} (${t.games}g)` : '0g'}</span>
+          </div>
+          <div class="text-[11px] font-mono text-[var(--muted-foreground)] truncate">${[1,2,3,4,5].map(p => (t.roster || {})[String(p)] || '?').join(' • ')}</div>
+        </a>`).join('');
+    }
+
+    function renderMetaHeroes() {
+      const m = DATA.tournament_meta;
+      const n = Math.max(1, m.total_maps);
+      const q = hSearch.trim().toLowerCase();
+      const rows = m.heroes.map(r => ({ ...r, wr: r.picks ? (r.wins / r.picks) * 100 : -1 }))
+        .filter(r => !q || r.h.toLowerCase().includes(q));
+      rows.sort((a, b) => {
+        const d = mDir === 'desc' ? -1 : 1;
+        if (mSort === 'h') return a.h.localeCompare(b.h) * d * -1;
+        return ((a[mSort] ?? 0) - (b[mSort] ?? 0)) * d || b.total - a.total || a.h.localeCompare(b.h);
+      });
+
+      document.getElementById('meta-hero-tbody').innerHTML = rows.length ? rows.map(r => {
+        const posTxt = Object.entries(r.pos || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([p]) => `P${p}`).join('/');
+        const wrCls = r.picks >= 2 ? (r.wr >= 60 ? 'text-[var(--success)] font-semibold' : r.wr <= 40 ? 'text-[var(--error)]' : '') : 'text-[var(--muted-foreground)]';
+        return `
+          <tr class="hover:bg-[var(--background)]">
+            <td class="px-2.5 py-1.5 font-medium"><div class="flex items-center gap-2">${heroImg(r.h)}<span class="truncate">${esc(r.h)}</span></div></td>
+            <td class="px-2.5 py-1.5 font-mono font-semibold">${r.total} <span class="text-[var(--muted-foreground)]">(${pct(r.total, n)}%)</span></td>
+            <td class="px-2.5 py-1.5 font-mono">${r.picks}</td>
+            <td class="px-2.5 py-1.5 font-mono">${r.bans}</td>
+            <td class="px-2.5 py-1.5 font-mono text-[var(--muted-foreground)]">${r.p1_bans}</td>
+            <td class="px-2.5 py-1.5 font-mono ${wrCls}">${r.picks ? `${Math.round(r.wr)}% (${r.wins}-${r.losses})` : '—'}</td>
+            <td class="px-2.5 py-1.5 font-mono text-[var(--muted-foreground)]">${esc(posTxt || '—')}</td>
+          </tr>`;
+      }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-[var(--muted-foreground)]">No completed DreamLeague S30 maps yet — auto-syncs every 20 minutes once Day 1 starts.</td></tr>`;
+    }
+
+    function renderRecentMaps() {
+      const list = DATA.tournament_meta.recent_matches || [];
+      document.getElementById('recent-maps').innerHTML = list.length ? list.slice(0, 15).map(m => `
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <div class="truncate">
+              <span class="font-bold ${m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.rad)}</span>
+              <span class="text-[var(--muted-foreground)] mx-1">vs</span>
+              <span class="font-bold ${!m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.dire)}</span>
+            </div>
+            <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${esc(m.score)} • ${fmtDur(m.dur)}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-0.5">${m.rad_picks.map(h => heroImg(h, 'w-8 h-5')).join('')}</div>
+            <span class="text-[10px] font-mono text-[var(--muted-foreground)]">vs</span>
+            <div class="flex items-center gap-0.5">${m.dire_picks.map(h => heroImg(h, 'w-8 h-5')).join('')}</div>
+          </div>
+        </div>`).join('') : `<div class="text-xs text-[var(--muted-foreground)] py-6 text-center">Waiting for first completed DL30 game…</div>`;
+    }
+
+    document.getElementById('team-filter').addEventListener('input', e => { tSearch = e.target.value; renderTeams(); });
+    document.getElementById('meta-hero-search').addEventListener('input', e => { hSearch = e.target.value; renderMetaHeroes(); });
+    document.querySelectorAll('th[data-msort]').forEach(th => th.addEventListener('click', () => {
+      const k = th.dataset.msort;
+      if (mSort === k) mDir = mDir === 'desc' ? 'asc' : 'desc';
+      else { mSort = k; mDir = 'desc'; }
+      renderMetaHeroes();
+    }));
+
+    DL30.loadAll().then(({ dl30, icons }) => {
+      DATA = dl30; ICONS = icons;
+      renderKpis(); renderTeams(); renderMetaHeroes(); renderRecentMaps();
+    }).catch(err => console.error(err));
+  </script>
+</body>
+</html>
