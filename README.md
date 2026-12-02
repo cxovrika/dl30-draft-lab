@@ -8,6 +8,6 @@ Live, strictly **DreamLeague Season 30** (`leagueid = 20635`, Patch 7.42a) scout
 - **Tournament Meta (`meta.html`):** Live DreamLeague S30 hero contest/winrate table, Radiant/Dire & 1st/2nd Pick splits, 24-team directory, and latest completed maps.
 
 ## Automatic Updates
-A GitHub Actions workflow (`.github/workflows/sync.yml`) runs every **20 minutes** to fetch newly completed matches from OpenDota (`GET /api/leagues/20635/matches`), resolves P1–P5 positions via `data/rosters.json` + GPM fallback, updates `data/dl30.json`, and redeploys GitHub Pages automatically.
+A GitHub Actions workflow (`.github/workflows/sync.yml`) runs every **20 minutes** to fetch newly completed matches from OpenDota (`GET /api/leagues/20635/matches`), resolves P1–P5 positions via `rosters.json` + GPM fallback, updates `dl30.json`, and redeploys GitHub Pages automatically.
 
 You can also trigger an immediate sync anytime via **Actions → Sync DreamLeague S30 & Deploy Pages → Run workflow**.
