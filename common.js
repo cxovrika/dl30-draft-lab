@@ -21,10 +21,24 @@ window.DL30 = {
   },
   _cache: {},
   _icons: null,
+  _logos: null,
   _scope: 'all',
 
   esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  },
+  slugify(s) {
+    return String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  },
+  teamLogo(idOrName, tag = '', sizeCls = 'w-6 h-6') {
+    const slug = this.slugify(idOrName);
+    const src = this._logos && this._logos[slug];
+    const lbl = (tag || idOrName || '?').trim();
+    if (src) {
+      return `<span class="inline-flex items-center justify-center ${sizeCls} rounded-md bg-[#101520] border border-[var(--border)] p-0.5 shrink-0 overflow-hidden"><img src="${src}" alt="${this.esc(lbl)}" class="w-full h-full object-contain" loading="lazy" /></span>`;
+    }
+    const abbr = lbl.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || '?';
+    return `<span class="inline-flex items-center justify-center ${sizeCls} rounded-md bg-[#101520] border border-[var(--border)] text-[9px] font-mono font-bold text-[var(--primary)] shrink-0 select-none">${this.esc(abbr)}</span>`;
   },
   pct(n, d) {
     return d ? Math.round((n / d) * 100) : 0;
@@ -136,6 +150,12 @@ window.DL30 = {
     }
     return this._icons;
   },
+  async loadLogos() {
+    if (!this._logos) {
+      this._logos = await fetch('./team_logos.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    }
+    return this._logos;
+  },
   async initApp(onData) {
     this.initThemeToggle();
     this._scope = this.resolveInitialScope();
@@ -154,7 +174,7 @@ window.DL30 = {
       });
     });
 
-    const [data, icons] = await Promise.all([this.loadScope(this._scope), this.loadIcons()]);
+    const [data, icons] = await Promise.all([this.loadScope(this._scope), this.loadIcons(), this.loadLogos()]);
     onData(data, icons, this._scope);
   },
 };

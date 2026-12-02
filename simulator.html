@@ -58,8 +58,10 @@
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="font-bold mr-1 text-[var(--primary)]">DL30 Draft Sim</span>
+        <span id="ally-sel-logo" class="inline-flex items-center shrink-0"></span>
         <select id="sel-ally" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold" title="Coach View Team"></select>
         <button id="btn-swap-teams" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]" title="Swap Teams">⇄</button>
+        <span id="opp-sel-logo" class="inline-flex items-center shrink-0"></span>
         <select id="sel-opp" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-semibold" title="Opponent Team"></select>
         <select id="sel-fp" class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
           <option value="ally">Coach: 1st Pick</option>
@@ -86,6 +88,7 @@
         <div class="lg:col-span-5 space-y-1 min-w-0">
           <div class="flex items-center justify-between text-xs">
             <div class="flex items-center gap-1.5 min-w-0">
+              <span id="ally-board-logo" class="inline-flex items-center shrink-0"></span>
               <span id="ally-board-title" class="font-bold text-[var(--primary)] truncate"></span>
               <span id="ally-side-badge" class="px-1 rounded bg-[var(--background)] border border-[var(--border)] capitalize text-[var(--muted-foreground)]"></span>
             </div>
@@ -108,6 +111,7 @@
             <div class="flex items-center gap-1.5 ml-auto min-w-0">
               <span id="opp-side-badge" class="px-1 rounded bg-[var(--background)] border border-[var(--border)] capitalize text-[var(--muted-foreground)]"></span>
               <span id="opp-board-title" class="font-bold truncate"></span>
+              <span id="opp-board-logo" class="inline-flex items-center shrink-0"></span>
             </div>
           </div>
           <div id="opp-picks-row" class="flex items-center lg:justify-end gap-1 overflow-x-auto"></div>
@@ -1237,6 +1241,10 @@
     // ==================== RENDER: COMPACT BROADCAST BOARD ====================
     function renderBoard() {
       const ally = getAlly(), opp = getOpp(), steps = getTurnSteps(), step = steps[0] || null, previews = getPreviewActions();
+      document.getElementById('ally-sel-logo').innerHTML = DL30.teamLogo(ally.id, ally.tag, 'w-5 h-5');
+      document.getElementById('opp-sel-logo').innerHTML = DL30.teamLogo(opp.id, opp.tag, 'w-5 h-5');
+      document.getElementById('ally-board-logo').innerHTML = DL30.teamLogo(ally.id, ally.tag, 'w-6 h-6');
+      document.getElementById('opp-board-logo').innerHTML = DL30.teamLogo(opp.id, opp.tag, 'w-6 h-6');
       document.getElementById('ally-board-title').textContent = `${ally.name} (Coach)`;
       document.getElementById('opp-board-title').textContent = opp.name;
       const noteEl = document.getElementById('team-note-banner');
@@ -1800,7 +1808,7 @@
         return `
           <div class="space-y-1 min-w-0">
             <div class="flex items-center justify-between gap-1 px-0.5 text-xs">
-              <span class="font-bold truncate ${isAlly ? 'text-[var(--primary)]' : 'text-[var(--warning)]'}">${esc(team.tag)} Pools <span class="font-normal text-[var(--muted-foreground)]">(${team.games}g)</span></span>
+              <span class="inline-flex items-center gap-1.5 font-bold truncate ${isAlly ? 'text-[var(--primary)]' : 'text-[var(--warning)]'}">${DL30.teamLogo(team.id, team.tag, 'w-4 h-4')}<span class="truncate">${esc(team.tag)} Pools <span class="font-normal text-[var(--muted-foreground)]">(${team.games}g)</span></span></span>
               <span class="text-[10px] font-mono text-[var(--muted-foreground)]">${isAlly ? 'Ours' : 'Enemy'}</span>
             </div>
             ${rowsHtml}
@@ -1983,11 +1991,13 @@
         const pickedSet = new Set(getPickedBySide(side).map(a => a.hero));
         const affectedCount = list.filter(c => c.previewTag && c.previewTag !== 'closes').length;
         const intactCount = list.filter(c => !c.curBroken).length;
+        const tObj = side === 'ally' ? ally : opp;
         return `
           <div class="space-y-1 min-w-0">
             <div class="flex items-center justify-between gap-1 text-xs pb-0.5 border-b border-[var(--border)]/60">
-              <span class="font-semibold truncate ${side==='ally' ? 'text-[var(--primary)]' : 'text-[var(--error)]'}">
-                ${esc(label)}${affectedCount ? ` • <span class="text-[var(--warning)]">${affectedCount} hit</span>` : ''}
+              <span class="inline-flex items-center gap-1.5 font-semibold truncate ${side==='ally' ? 'text-[var(--primary)]' : 'text-[var(--error)]'}">
+                ${DL30.teamLogo(tObj.id, tObj.tag, 'w-4 h-4')}
+                <span class="truncate">${esc(label)}${affectedCount ? ` • <span class="text-[var(--warning)]">${affectedCount} hit</span>` : ''}</span>
               </span>
               <span class="font-mono text-[var(--muted-foreground)] shrink-0">${intactCount}/${list.length}</span>
             </div>

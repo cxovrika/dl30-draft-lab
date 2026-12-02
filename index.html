@@ -34,7 +34,7 @@
     <!-- COMPACT TEAM SELECTOR BAR -->
     <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <label class="font-semibold text-[var(--muted-foreground)]">Team:</label>
+        <span id="team-logo-slot" class="inline-flex items-center shrink-0"></span>
         <select id="team-select" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold text-xs"></select>
         <div id="team-quick-stats" class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--muted-foreground)]"></div>
       </div>
@@ -143,6 +143,7 @@
     function renderAll() {
       const t = getTeam();
       if (!t) return;
+      document.getElementById('team-logo-slot').innerHTML = DL30.teamLogo(t.id, t.tag, 'w-7 h-7');
       document.getElementById('zero-games-note').classList.toggle('hidden', t.games > 0);
       const sc = encodeURIComponent(DL30.getScope());
       const simHref = t.id === 'gamerlegion'
@@ -378,9 +379,13 @@
         return `
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-1.5 py-0.5 rounded font-mono font-bold ${m.win ? 'bg-[var(--success)]/15 text-[var(--success)]' : 'bg-[var(--error)]/15 text-[var(--error)]'}">${m.win ? 'WIN' : 'LOSS'}</span>
-                <span class="font-bold">${esc(t.name)} vs ${esc(m.opp)}</span>
+                ${DL30.teamLogo(t.id, t.tag, 'w-5 h-5')}
+                <span class="font-bold">${esc(t.name)}</span>
+                <span class="text-[var(--muted-foreground)]">vs</span>
+                ${DL30.teamLogo(m.opp, m.opp_tag, 'w-5 h-5')}
+                <span class="font-bold">${esc(m.opp)}</span>
                 <span class="font-mono text-[var(--muted-foreground)]">${esc(m.score)} • ${fmtDur(m.dur)} • ${esc(m.side)} • ${m.fp ? '1st Pick' : '2nd Pick'}</span>
               </div>
               <span class="font-mono text-[11px] text-[var(--muted-foreground)]">${esc(m.date)} • #${m.id}</span>

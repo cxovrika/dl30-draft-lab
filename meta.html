@@ -117,12 +117,15 @@
       }).sort((a, b) => b.wins - a.wins || b.games - a.games || a.name.localeCompare(b.name));
 
       document.getElementById('teams-grid').innerHTML = list.map(t => `
-        <a href="./index.html?team=${encodeURIComponent(t.id)}&scope=${encodeURIComponent(DL30.getScope())}" class="block p-2.5 rounded-lg bg-[var(--background)] border ${t.id === 'gamerlegion' ? 'border-[var(--primary)]/60' : 'border-[var(--border)] hover:border-[var(--primary)]'} transition-colors space-y-1 text-xs">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold truncate ${t.id === 'gamerlegion' ? 'text-[var(--primary)]' : ''}">${esc(t.name)}</span>
-            <span class="font-mono text-[11px] shrink-0 ${t.games ? 'text-[var(--foreground)] font-semibold' : 'text-[var(--muted-foreground)]'}">${t.games ? `${t.wins}–${t.losses} (${t.games}g)` : '0g'}</span>
+        <a href="./index.html?team=${encodeURIComponent(t.id)}&scope=${encodeURIComponent(DL30.getScope())}" class="flex items-center gap-2.5 p-2.5 rounded-lg bg-[var(--background)] border ${t.id === 'gamerlegion' ? 'border-[var(--primary)]/60' : 'border-[var(--border)] hover:border-[var(--primary)]'} transition-colors text-xs">
+          ${DL30.teamLogo(t.id, t.tag, 'w-8 h-8')}
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold truncate ${t.id === 'gamerlegion' ? 'text-[var(--primary)]' : ''}">${esc(t.name)}</span>
+              <span class="font-mono text-[11px] shrink-0 ${t.games ? 'text-[var(--foreground)] font-semibold' : 'text-[var(--muted-foreground)]'}">${t.games ? `${t.wins}–${t.losses} (${t.games}g)` : '0g'}</span>
+            </div>
+            <div class="text-[11px] font-mono text-[var(--muted-foreground)] truncate">${[1,2,3,4,5].map(p => (t.roster || {})[String(p)] || '?').join(' • ')}</div>
           </div>
-          <div class="text-[11px] font-mono text-[var(--muted-foreground)] truncate">${[1,2,3,4,5].map(p => (t.roster || {})[String(p)] || '?').join(' • ')}</div>
         </a>`).join('');
     }
 
@@ -159,10 +162,12 @@
       document.getElementById('recent-maps').innerHTML = list.length ? list.slice(0, 15).map(m => `
         <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
           <div class="flex items-center justify-between gap-2">
-            <div class="truncate">
-              <span class="font-bold ${m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.rad)}</span>
-              <span class="text-[var(--muted-foreground)] mx-1">vs</span>
-              <span class="font-bold ${!m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.dire)}</span>
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${DL30.teamLogo(m.rad, m.rad_tag, 'w-5 h-5')}
+              <span class="font-bold truncate ${m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.rad)}</span>
+              <span class="text-[var(--muted-foreground)]">vs</span>
+              ${DL30.teamLogo(m.dire, m.dire_tag, 'w-5 h-5')}
+              <span class="font-bold truncate ${!m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.dire)}</span>
             </div>
             <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${esc(m.score)} • ${fmtDur(m.dur)}</span>
           </div>
