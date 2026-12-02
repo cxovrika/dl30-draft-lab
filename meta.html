@@ -18,7 +18,12 @@
         <a href="./meta.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold">Tournament Meta</a>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <span id="dl30-live-pill" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">Loading DL30…</span>
+        <div id="dl30-scope-switch" class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--background)] overflow-hidden text-[11px] font-mono" title="Data scope">
+          <button type="button" class="scope-btn px-2 py-0.5 transition-colors" data-scope="dl30" data-active="false">DL30</button>
+          <button type="button" class="scope-btn px-2 py-0.5 border-l border-[var(--border)] transition-colors" data-scope="all" data-active="true">All 7.42</button>
+          <button type="button" class="scope-btn px-2 py-0.5 border-l border-[var(--border)] transition-colors" data-scope="pre" data-active="false">Pre-DL30</button>
+        </div>
+        <span id="dl30-live-pill" class="hidden sm:inline-block px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">Loading…</span>
         <button id="dl30-theme-toggle" type="button" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-mono">☀ Light</button>
       </div>
     </div>
@@ -174,7 +179,7 @@
       renderMetaHeroes();
     }));
 
-    DL30.loadAll().then(({ dl30, icons }) => {
+    DL30.initApp((dl30, icons) => {
       DATA = dl30; ICONS = icons;
       renderKpis(); renderTeams(); renderMetaHeroes(); renderRecentMaps();
     }).catch(err => console.error(err));

@@ -39,7 +39,7 @@ html, body {
 ::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
 
 .tab-btn[data-active="true"] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
-.pill-btn[data-active="true"] { background-color: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.pill-btn[data-active="true"], .scope-btn[data-active="true"] { background-color: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 600; }
 .ban-portrait { filter: grayscale(88%) brightness(0.68); }
 .ban-slash::after {
   content: ""; position: absolute; inset: 0;

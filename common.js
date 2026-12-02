@@ -1,4 +1,4 @@
-// Shared theme, navigation, and live DL30 data loader
+// Shared theme, scope switcher (DL30 | All 7.42 | Pre-DL30), and live JSON loader
 (function () {
   try {
     const t = localStorage.getItem('dl30_theme');
@@ -7,6 +7,20 @@
 })();
 
 window.DL30 = {
+  SCOPE_FILES: {
+    dl30: './dl30.json',
+    all: './all_742.json',
+    pre: './pre_dl30.json',
+  },
+  SCOPE_LABELS: {
+    dl30: 'DL30',
+    all: 'All 7.42',
+    pre: 'Pre-DL30',
+  },
+  _cache: {},
+  _icons: null,
+  _scope: 'all',
+
   esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   },
@@ -25,11 +39,37 @@ window.DL30 = {
     const mins = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
     const hh = String(d.getUTCHours()).padStart(2, '0');
     const mm = String(d.getUTCMinutes()).padStart(2, '0');
-    return mins < 60 ? `${mins}m ago (${hh}:${mm} UTC)` : `${hh}:${mm} UTC`;
+    return mins < 60 ? `${mins}m ago` : `${hh}:${mm} UTC`;
+  },
+  getScope() {
+    return this._scope;
+  },
+  resolveInitialScope() {
+    const q = new URLSearchParams(location.search).get('scope');
+    if (q && this.SCOPE_FILES[q]) return q;
+    try {
+      const saved = localStorage.getItem('dl30_scope');
+      if (saved && this.SCOPE_FILES[saved]) return saved;
+    } catch (e) {}
+    return 'all';
+  },
+  syncScopeButtons() {
+    document.querySelectorAll('#dl30-scope-switch .scope-btn').forEach(b => {
+      b.dataset.active = (b.dataset.scope === this._scope) ? 'true' : 'false';
+    });
+  },
+  updateLivePill(data) {
+    const pill = document.getElementById('dl30-live-pill');
+    if (!pill || !data || !data.meta) return;
+    const n = data.meta.total_maps || 0;
+    const lbl = this.SCOPE_LABELS[this._scope] || 'DL30';
+    pill.textContent = `${lbl} • ${n}m • ${this.fmtUpdated(data.meta.updated_at)}`;
+    pill.title = `${data.meta.scope_desc || lbl} — updated ${data.meta.updated_at || ''}`;
   },
   initThemeToggle() {
     const btn = document.getElementById('dl30-theme-toggle');
-    if (!btn) return;
+    if (!btn || btn.dataset.themeBound) return;
+    btn.dataset.themeBound = '1';
     const sync = () => {
       const isLight = document.documentElement.getAttribute('data-theme') === 'light';
       btn.textContent = isLight ? '☾ Dark' : '☀ Light';
@@ -42,17 +82,45 @@ window.DL30 = {
       sync();
     });
   },
-  async loadAll() {
-    const bust = Math.floor(Date.now() / 60000);
-    const [dl30, icons] = await Promise.all([
-      fetch(`./dl30.json?v=${bust}`).then(r => { if (!r.ok) throw new Error('Failed to load data/dl30.json'); return r.json(); }),
-      fetch(`./hero_icons.json`).then(r => r.ok ? r.json() : {}).catch(() => ({})),
-    ]);
-    const pill = document.getElementById('dl30-live-pill');
-    if (pill && dl30.meta) {
-      const n = dl30.meta.total_maps || 0;
-      pill.textContent = `DL30 • ${n} map${n === 1 ? '' : 's'} • ${this.fmtUpdated(dl30.meta.updated_at)}`;
+  async loadScope(scope) {
+    const key = this.SCOPE_FILES[scope] ? scope : 'all';
+    this._scope = key;
+    try { localStorage.setItem('dl30_scope', key); } catch (e) {}
+    this.syncScopeButtons();
+    if (!this._cache[key]) {
+      const bust = key === 'pre' ? '1' : String(Math.floor(Date.now() / 60000));
+      const resp = await fetch(`${this.SCOPE_FILES[key]}?v=${bust}`);
+      if (!resp.ok) throw new Error(`Failed to load ${this.SCOPE_FILES[key]}`);
+      this._cache[key] = await resp.json();
     }
-    return { dl30, icons };
+    this.updateLivePill(this._cache[key]);
+    return this._cache[key];
+  },
+  async loadIcons() {
+    if (!this._icons) {
+      this._icons = await fetch('./hero_icons.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    }
+    return this._icons;
+  },
+  async initApp(onData) {
+    this.initThemeToggle();
+    this._scope = this.resolveInitialScope();
+    this.syncScopeButtons();
+
+    document.querySelectorAll('#dl30-scope-switch .scope-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const next = btn.dataset.scope;
+        if (next === this._scope) return;
+        try {
+          const data = await this.loadScope(next);
+          onData(data, this._icons || {}, next);
+        } catch (err) {
+          console.error(err);
+        }
+      });
+    });
+
+    const [data, icons] = await Promise.all([this.loadScope(this._scope), this.loadIcons()]);
+    onData(data, icons, this._scope);
   },
 };
