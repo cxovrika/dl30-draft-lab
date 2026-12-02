@@ -2058,9 +2058,20 @@
 
     let simInitialized = false;
     DL30.initApp((dl30, icons) => {
+      const normTeams = {};
+      for (const [tid, t] of Object.entries(dl30.teams || {})) {
+        const rosterArr = Array.isArray(t.roster)
+          ? t.roster
+          : [1, 2, 3, 4, 5].map(p => (t.roster && t.roster[String(p)]) || `Pos ${p}`);
+        const normCombos = list => (list || []).map(c => ({
+          ...c,
+          items: (c.items || []).map(it => ({ h: it.h, p: it.p ?? it.pos ?? 0 })),
+        }));
+        normTeams[tid] = { ...t, roster: rosterArr, duos: normCombos(t.duos), trios: normCombos(t.trios) };
+      }
       SIM_DATA = {
         all_heroes: (dl30.heroes || []).map(x => ({ h: x.h, a: x.attr || x.a || 'all' })),
-        teams: dl30.teams || {},
+        teams: normTeams,
       };
       HERO_ICONS = icons || {};
       if (!simInitialized) {
