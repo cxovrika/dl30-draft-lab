@@ -1,4 +1,4 @@
-// Shared theme, scope switcher (DL30 | All 7.42 | Pre-DL30), and live JSON loader
+// Shared theme, scope switcher (DL30 | All 7.42 | Pre-DL30 | 7.41), and live JSON loader
 (function () {
   try {
     const t = localStorage.getItem('dl30_theme');
@@ -11,11 +11,13 @@ window.DL30 = {
     dl30: './dl30.json',
     all: './all_742.json',
     pre: './pre_dl30.json',
+    p741: './p741.json',
   },
   SCOPE_LABELS: {
     dl30: 'DL30',
     all: 'All 7.42',
     pre: 'Pre-DL30',
+    p741: '7.41',
   },
   _cache: {},
   _icons: null,
@@ -88,7 +90,7 @@ window.DL30 = {
     try { localStorage.setItem('dl30_scope', key); } catch (e) {}
     this.syncScopeButtons();
     if (!this._cache[key]) {
-      const bust = key === 'pre' ? '1' : String(Math.floor(Date.now() / 60000));
+      const bust = (key === 'pre' || key === 'p741') ? '1' : String(Math.floor(Date.now() / 60000));
       const resp = await fetch(`${this.SCOPE_FILES[key]}?v=${bust}`);
       if (!resp.ok) throw new Error(`Failed to load ${this.SCOPE_FILES[key]}`);
       this._cache[key] = await resp.json();

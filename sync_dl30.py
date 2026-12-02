@@ -23,6 +23,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = ROOT
 LEAGUE_ID = 20635
 MAX_PRE_PER_TEAM = 15
+MAX_P741_PER_TEAM = 10
 
 PHASE_BY_ORDER = {
     1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1,
@@ -30,7 +31,7 @@ PHASE_BY_ORDER = {
     19: 3, 20: 3, 21: 3, 22: 3, 23: 3, 24: 3,
 }
 
-# Known OpenDota team_ids for DreamLeague S30 teams (guarantees exact team attribution on Patch 7.42)
+# Known OpenDota team_ids for DreamLeague S30 teams (guarantees exact team attribution on Patch 7.41 & 7.42)
 KNOWN_TEAM_IDS = {
     2163: "Team Liquid",
     9823272: "Team Yandex",
@@ -54,7 +55,9 @@ KNOWN_TEAM_IDS = {
     9640842: "Team Tidebound",
     9928636: "Team Lynx",
     5017210: "Team Resilience",
+    2576071: "Yellow Submarine",
     10348482: "RISE",
+    10292188: "RISE",  # Royal Bear (RISE 4-core on Patch 7.41)
 }
 
 TEAM_NAME_ALIASES = {
@@ -215,12 +218,13 @@ def assign_positions(team_players, rosters):
     return out
 
 
-def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, scope_key, scope_desc, max_pre_per_team=MAX_PRE_PER_TEAM):
+def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, scope_key, scope_desc, max_pre_per_team=MAX_PRE_PER_TEAM, patch_label="7.42a"):
     """
     Build a complete dataset for one of:
       - scope_key='dl30': only dl30_matches
       - scope_key='pre' : only pre_matches (strictly <= max_pre_per_team most recent per DL30 team)
       - scope_key='all' : all dl30_matches + <= max_pre_per_team most recent pre_matches per DL30 team
+      - scope_key='p741': only Patch 7.41 pre_matches (strictly <= max_pre_per_team most recent per DL30 team)
     """
     teams_acc = {}
     preferred_order = []
@@ -241,11 +245,12 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
             "matches": [],
         }
 
-    # Combine match pool with source tag ('dl30' vs 'pre'), deduplicated by match_id
+    # Combine match pool with source tag ('dl30' vs 'pre' vs 'p741'), deduplicated by match_id
     combined = {}
-    if scope_key in ("pre", "all"):
+    if scope_key in ("pre", "all", "p741"):
+        src_name = "p741" if scope_key == "p741" else "pre"
         for mid, m in pre_matches.items():
-            combined[str(mid)] = ("pre", m)
+            combined[str(mid)] = (src_name, m)
     if scope_key in ("dl30", "all"):
         for mid, m in dl30_matches.items():
             combined[str(mid)] = ("dl30", m)
@@ -537,7 +542,7 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
         "meta": {
             "league_id": LEAGUE_ID,
             "league_name": "DreamLeague Season 30",
-            "patch": "7.42a",
+            "patch": patch_label,
             "scope": scope_key,
             "scope_desc": scope_desc,
             "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -562,7 +567,7 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--force-rebuild", action="store_true", help="Force rebuilding dl30.json, pre_dl30.json, and all_742.json")
+    parser.add_argument("--force-rebuild", action="store_true", help="Force rebuilding dl30.json, pre_dl30.json, p741.json, and all_742.json")
     parser.add_argument("--max-new", type=int, default=45, help="Max new DL30 match details to fetch per run")
     args = parser.parse_args()
 
@@ -571,13 +576,16 @@ def main():
 
     dl30_cache_path = os.path.join(DATA_DIR, "matches_cache.json")
     pre_cache_path = os.path.join(DATA_DIR, "pre_dl30_cache.json")
+    p741_cache_path = os.path.join(DATA_DIR, "p741_cache.json")
     dl30_out = os.path.join(DATA_DIR, "dl30.json")
     pre_out = os.path.join(DATA_DIR, "pre_dl30.json")
+    p741_out = os.path.join(DATA_DIR, "p741.json")
     all_out = os.path.join(DATA_DIR, "all_742.json")
 
     dl30_cache = json.load(open(dl30_cache_path, "r", encoding="utf-8")) if os.path.exists(dl30_cache_path) else {}
     pre_cache = json.load(open(pre_cache_path, "r", encoding="utf-8")) if os.path.exists(pre_cache_path) else {}
-    print(f"Caches loaded: DL30={len(dl30_cache)}, Pre-DL30 7.42={len(pre_cache)}")
+    p741_cache = json.load(open(p741_cache_path, "r", encoding="utf-8")) if os.path.exists(p741_cache_path) else {}
+    print(f"Caches loaded: DL30={len(dl30_cache)}, Pre-DL30 7.42={len(pre_cache)}, Patch 7.41={len(p741_cache)}")
 
     league_matches = fetch_json(f"https://api.opendota.com/api/leagues/{LEAGUE_ID}/matches")
     print(f"OpenDota league {LEAGUE_ID}: {len(league_matches)} matches listed")
@@ -639,6 +647,15 @@ def main():
         pre_data = compile_scope({}, pre_cache, rosters, heroes_list, hero_by_id, "pre", "Pre-DL30 Patch 7.42 (max 15g/team)")
         open(pre_out, "w", encoding="utf-8").write(json.dumps(pre_data, separators=(",", ":")))
         print(f"Wrote {pre_out}: {pre_data['meta']['total_maps']} maps, {pre_data['meta']['total_teams_active']} active teams")
+
+    if p741_cache and (args.force_rebuild or not os.path.exists(p741_out)):
+        p741_data = compile_scope(
+            {}, p741_cache, rosters, heroes_list, hero_by_id,
+            "p741", "Patch 7.41 (max 10g/team)",
+            max_pre_per_team=MAX_P741_PER_TEAM, patch_label="7.41",
+        )
+        open(p741_out, "w", encoding="utf-8").write(json.dumps(p741_data, separators=(",", ":")))
+        print(f"Wrote {p741_out}: {p741_data['meta']['total_maps']} maps, {p741_data['meta']['total_teams_active']} active teams")
 
     if fetched > 0 or args.force_rebuild or not os.path.exists(dl30_out) or not os.path.exists(all_out):
         dl30_data = compile_scope(dl30_cache, {}, rosters, heroes_list, hero_by_id, "dl30", "DreamLeague S30 Only")

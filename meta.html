@@ -22,6 +22,7 @@
           <button type="button" class="scope-btn px-2 py-0.5 transition-colors" data-scope="dl30" data-active="false">DL30</button>
           <button type="button" class="scope-btn px-2 py-0.5 border-l border-[var(--border)] transition-colors" data-scope="all" data-active="true">All 7.42</button>
           <button type="button" class="scope-btn px-2 py-0.5 border-l border-[var(--border)] transition-colors" data-scope="pre" data-active="false">Pre-DL30</button>
+          <button type="button" class="scope-btn px-2 py-0.5 border-l border-[var(--border)] transition-colors" data-scope="p741" data-active="false">7.41</button>
         </div>
         <span id="dl30-live-pill" class="hidden sm:inline-block px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">Loading…</span>
         <button id="dl30-theme-toggle" type="button" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-mono">☀ Light</button>
@@ -46,7 +47,7 @@
     <section class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
       <div class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
         <div class="px-3 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="font-bold">Patch 7.42a Hero Meta (DL30)</span>
+          <span id="meta-hero-title" class="font-bold">Hero Meta</span>
           <input id="meta-hero-search" type="text" placeholder="Search hero..." class="w-40 px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
         </div>
         <div class="overflow-x-auto">
@@ -70,7 +71,7 @@
       <div class="xl:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
         <div class="flex items-center justify-between text-xs">
           <span class="font-bold">Latest Completed Maps</span>
-          <span class="font-mono text-[11px] text-[var(--muted-foreground)]">OpenDota #20635</span>
+          <span id="meta-recent-sub" class="font-mono text-[11px] text-[var(--muted-foreground)]">OpenDota #20635</span>
         </div>
         <div id="recent-maps" class="space-y-2"></div>
       </div>
@@ -90,11 +91,14 @@
     function renderKpis() {
       const m = DATA.tournament_meta;
       const n = m.total_maps;
+      const patchLbl = DATA.meta.patch || '7.42a';
+      document.getElementById('meta-hero-title').textContent = `Hero Meta — ${DATA.meta.scope_desc || `Patch ${patchLbl}`}`;
+      document.getElementById('meta-recent-sub').textContent = DATA.meta.scope === 'dl30' ? `OpenDota #${DATA.meta.league_id}` : `Patch ${patchLbl}`;
       const cards = [
         ['Maps Synced', `${n}`, `${DATA.meta.total_teams_active}/${DATA.meta.total_teams_roster} teams active`],
         ['Radiant Win%', n ? `${pct(m.rad_wins, n)}%` : '—', n ? `${m.rad_wins}W–${m.dire_wins}L` : 'Waiting for Day 1'],
-        ['1st Pick Win%', n ? `${pct(m.fp_wins, n)}%` : '—', n ? `${m.fp_wins}W–${m.sp_wins}L` : 'Patch 7.42a'],
-        ['Avg Duration', fmtDur(m.avg_dur), `League #${DATA.meta.league_id}`],
+        ['1st Pick Win%', n ? `${pct(m.fp_wins, n)}%` : '—', n ? `${m.fp_wins}W–${m.sp_wins}L` : `Patch ${patchLbl}`],
+        ['Avg Duration', fmtDur(m.avg_dur), `Patch ${patchLbl}`],
         ['Heroes Contested', `${m.heroes.length}`, `of ${DATA.heroes.length} total`],
       ];
       document.getElementById('meta-kpis').innerHTML = cards.map(([l, v, s]) => `
