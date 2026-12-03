@@ -371,10 +371,10 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
                 if ph == 1: mh["p1_bans"] += 1
 
         side_specs = [
-            (0, rec["rad_slug"], rec["dire_name"], rec["dire_tag"], "radiant", rad_fp, rad_win, rad_assigned, rad_by_hid, f"{rad_score}-{dire_score}"),
-            (1, rec["dire_slug"], rec["rad_name"], rec["rad_tag"], "dire", not rad_fp, not rad_win, dire_assigned, dire_by_hid, f"{dire_score}-{rad_score}"),
+            (0, rec["rad_slug"], rec["dire_name"], rec["dire_tag"], "radiant", rad_fp, rad_win, rad_assigned, rad_by_hid, dire_by_hid, f"{rad_score}-{dire_score}"),
+            (1, rec["dire_slug"], rec["rad_name"], rec["rad_tag"], "dire", not rad_fp, not rad_win, dire_assigned, dire_by_hid, rad_by_hid, f"{dire_score}-{rad_score}"),
         ]
-        for side_num, slug, opp_name, opp_tag, map_side, is_fp, won, assigned, by_hid, score_txt in side_specs:
+        for side_num, slug, opp_name, opp_tag, map_side, is_fp, won, assigned, by_hid, opp_by_hid, score_txt in side_specs:
             if mid not in team_accept_mids.get(slug, set()):
                 continue
             team = teams_acc[slug]
@@ -439,6 +439,9 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
                     hs["vn"] += 1
                     if not won: hs["vw"] += 1
                     else: hs["vl"] += 1
+                    opinfo = opp_by_hid.get(hid)
+                    if opinfo and opinfo["pos"]:
+                        rec_pb["pos"] = opinfo["pos"]
                 draft_compact.append(rec_pb)
 
             picked_items.sort(key=lambda it: (it["pos"], it["h"]))
@@ -468,13 +471,35 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
                 "draft": draft_compact,
             })
 
+        pb_pick_order = {(x.get("team"), x.get("hero_id")): int(x.get("order", 0)) + 1 for x in pb if x.get("is_pick")}
+        rad_picks_ord = sorted([
+            {"h": hero_by_id.get(p["hero_id"], ""), "o": pb_pick_order.get((0, p["hero_id"]), 0), "pos": p["pos"]}
+            for p in rad_assigned
+        ], key=lambda z: (z["o"] or 99, z["pos"]))
+        dire_picks_ord = sorted([
+            {"h": hero_by_id.get(p["hero_id"], ""), "o": pb_pick_order.get((1, p["hero_id"]), 0), "pos": p["pos"]}
+            for p in dire_assigned
+        ], key=lambda z: (z["o"] or 99, z["pos"]))
+        rad_bans_ord = [
+            {"h": hero_by_id.get(x.get("hero_id"), ""), "o": int(x.get("order", 0)) + 1}
+            for x in pb if not x.get("is_pick") and x.get("team") == 0 and hero_by_id.get(x.get("hero_id"))
+        ]
+        dire_bans_ord = [
+            {"h": hero_by_id.get(x.get("hero_id"), ""), "o": int(x.get("order", 0)) + 1}
+            for x in pb if not x.get("is_pick") and x.get("team") == 1 and hero_by_id.get(x.get("hero_id"))
+        ]
+
         recent_matches.append({
             "id": mid, "src": rec["src"], "date": date_str, "ts": start_ts,
             "rad": rec["rad_name"], "rad_tag": rec["rad_tag"],
             "dire": rec["dire_name"], "dire_tag": rec["dire_tag"],
             "rad_win": rad_win, "fp_rad": rad_fp, "score": f"{rad_score}-{dire_score}", "dur": dur,
-            "rad_picks": [hero_by_id.get(p["hero_id"], "") for p in sorted(rad_assigned, key=lambda z: z["pos"])],
-            "dire_picks": [hero_by_id.get(p["hero_id"], "") for p in sorted(dire_assigned, key=lambda z: z["pos"])],
+            "rad_picks": [p["h"] for p in rad_picks_ord],
+            "dire_picks": [p["h"] for p in dire_picks_ord],
+            "rad_picks_ord": rad_picks_ord,
+            "dire_picks_ord": dire_picks_ord,
+            "rad_bans": rad_bans_ord,
+            "dire_bans": dire_bans_ord,
         })
 
     final_teams = {}

@@ -1327,6 +1327,7 @@
             return `
               <div class="relative w-10 h-6 sm:w-11 sm:h-6 rounded overflow-hidden border border-[var(--border)] ban-slash bg-[var(--background)] shrink-0" title="Ban #${a.o}: ${esc(a.hero)}">
                 ${heroImg(a.hero, 'w-full h-full object-cover', true)}
+                <span class="absolute top-0 left-0 z-10 px-0.5 bg-black/80 text-white font-mono text-[9px] leading-tight">${a.o}</span>
               </div>`;
           }
           const activeBanOffset = isActingBan ? (i - bans.length) : -1;
@@ -1336,9 +1337,10 @@
               return `
                 <div class="relative w-10 h-6 sm:w-11 sm:h-6 rounded overflow-hidden border-2 border-dashed border-[var(--warning)] ban-slash bg-[var(--background)] shrink-0" title="Preview Ban #${pv.o}: ${esc(pv.hero)}">
                   ${heroImg(pv.hero, 'w-full h-full object-cover', true)}
+                  <span class="absolute top-0 left-0 z-10 px-0.5 bg-black/80 text-white font-mono text-[9px] leading-tight">${pv.o}</span>
                 </div>`;
             }
-            return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border-2 border-dashed border-[var(--error)] bg-[var(--background)] flex items-center justify-center font-mono text-xs text-[var(--error)] shrink-0">B${steps.length === 2 ? activeBanOffset + 1 : ''}</div>`;
+            return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border-2 border-dashed border-[var(--error)] bg-[var(--background)] flex items-center justify-center font-mono text-xs text-[var(--error)] shrink-0">B#${steps[activeBanOffset].o}</div>`;
           }
           return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border border-[var(--border)]/50 bg-[var(--background)]/40 opacity-40 shrink-0"></div>`;
         }).join('');

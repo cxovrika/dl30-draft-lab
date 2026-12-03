@@ -84,8 +84,8 @@
     let DATA = null, ICONS = {};
     let mSort = 'total', mDir = 'desc', hSearch = '', tSearch = '';
 
-    const heroImg = (h, cls = 'w-9 h-5') => ICONS[h]
-      ? `<img src="${ICONS[h]}" alt="${esc(h)}" class="${cls} rounded object-cover border border-[var(--border)] shrink-0" loading="lazy" />`
+    const heroImg = (h, cls = 'w-9 h-5', isBan = false) => ICONS[h]
+      ? `<img src="${ICONS[h]}" alt="${esc(h)}" class="${cls} rounded object-cover border border-[var(--border)] shrink-0 ${isBan ? 'ban-portrait' : ''}" loading="lazy" />`
       : `<span class="${cls} rounded bg-[var(--background)] border border-[var(--border)] inline-block shrink-0"></span>`;
 
     function renderKpis() {
@@ -159,24 +159,45 @@
 
     function renderRecentMaps() {
       const list = DATA.tournament_meta.recent_matches || [];
-      document.getElementById('recent-maps').innerHTML = list.length ? list.slice(0, 15).map(m => `
-        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 min-w-0">
-              ${DL30.teamLogo(m.rad, m.rad_tag, 'w-5 h-5')}
-              <span class="font-bold truncate ${m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.rad)}</span>
-              <span class="text-[var(--muted-foreground)]">vs</span>
-              ${DL30.teamLogo(m.dire, m.dire_tag, 'w-5 h-5')}
-              <span class="font-bold truncate ${!m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.dire)}</span>
+      const pickChip = p => {
+        const h = typeof p === 'string' ? p : p.h;
+        const o = typeof p === 'object' && p.o ? p.o : 0;
+        const pos = typeof p === 'object' && p.pos ? p.pos : 0;
+        const title = o ? `Pick #${o}: ${h}${pos ? ` (P${pos})` : ''}` : h;
+        return `<span class="relative inline-block w-10 h-6 rounded overflow-hidden border border-[var(--border)] bg-[var(--card)] shrink-0" title="${esc(title)}">${heroImg(h, 'w-full h-full')}${o ? `<span class="absolute top-0 left-0 z-10 px-0.5 bg-black/80 text-white font-mono text-[9px] leading-tight">${o}</span>` : ''}${pos ? `<span class="absolute bottom-0 right-0 z-10 px-0.5 bg-black/75 text-white font-mono text-[8px] leading-tight">P${pos}</span>` : ''}</span>`;
+      };
+      const banChip = b => `<span class="relative inline-block w-7 h-4 rounded overflow-hidden border border-[var(--border)] ban-slash bg-[var(--card)] shrink-0" title="Ban #${b.o}: ${esc(b.h)}">${heroImg(b.h, 'w-full h-full', true)}<span class="absolute top-0 left-0 z-10 px-0.5 bg-black/80 text-white font-mono text-[8px] leading-none">${b.o}</span></span>`;
+
+      document.getElementById('recent-maps').innerHTML = list.length ? list.slice(0, 15).map(m => {
+        const byOrd = (a, b) => ((typeof a === 'object' ? a.o : 0) || 99) - ((typeof b === 'object' ? b.o : 0) || 99);
+        const rPicks = [...(m.rad_picks_ord || m.rad_picks || [])].sort(byOrd);
+        const dPicks = [...(m.dire_picks_ord || m.dire_picks || [])].sort(byOrd);
+        const rBans = m.rad_bans || [];
+        const dBans = m.dire_bans || [];
+        return `
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${DL30.teamLogo(m.rad, m.rad_tag, 'w-5 h-5')}
+                <span class="font-bold truncate ${m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.rad)}</span>
+                <span class="text-[var(--muted-foreground)]">vs</span>
+                ${DL30.teamLogo(m.dire, m.dire_tag, 'w-5 h-5')}
+                <span class="font-bold truncate ${!m.rad_win ? 'text-[var(--success)]' : ''}">${esc(m.dire)}</span>
+              </div>
+              <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${esc(m.score)} • ${fmtDur(m.dur)}</span>
             </div>
-            <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${esc(m.score)} • ${fmtDur(m.dur)}</span>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-0.5">${m.rad_picks.map(h => heroImg(h, 'w-8 h-5')).join('')}</div>
-            <span class="text-[10px] font-mono text-[var(--muted-foreground)]">vs</span>
-            <div class="flex items-center gap-0.5">${m.dire_picks.map(h => heroImg(h, 'w-8 h-5')).join('')}</div>
-          </div>
-        </div>`).join('') : `<div class="text-xs text-[var(--muted-foreground)] py-6 text-center">Waiting for first completed DL30 game…</div>`;
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-0.5">${rPicks.map(pickChip).join('')}</div>
+                ${rBans.length ? `<div class="flex flex-wrap items-center gap-0.5">${rBans.map(banChip).join('')}</div>` : ''}
+              </div>
+              <div class="space-y-1 sm:text-right">
+                <div class="flex flex-wrap items-center sm:justify-end gap-0.5">${dPicks.map(pickChip).join('')}</div>
+                ${dBans.length ? `<div class="flex flex-wrap items-center sm:justify-end gap-0.5">${dBans.map(banChip).join('')}</div>` : ''}
+              </div>
+            </div>
+          </div>`;
+      }).join('') : `<div class="text-xs text-[var(--muted-foreground)] py-6 text-center">Waiting for first completed DL30 game…</div>`;
     }
 
     function syncMetaUrl() {
