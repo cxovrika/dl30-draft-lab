@@ -36,10 +36,12 @@ jobs:
         run: python3 sync_dl30.py
 
       - name: Install warding replay parser dependencies
+        if: github.event_name != 'push'
         continue-on-error: true
         run: pip install --quiet gem-dota zstandard
 
       - name: Sync DreamLeague S30 warding replays (incremental)
+        if: github.event_name != 'push'
         continue-on-error: true
         run: python3 sync_wards.py --max-new 4 --workers 2
 
@@ -79,8 +81,14 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: '.'
+
+      - name: Wait for artifact API consistency
+        run: sleep 5
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
