@@ -12,6 +12,9 @@
   --warning: #f59e0b;
   --error: #ef4444;
   --chart-2: #a855f7;
+  --d2pt-bg: rgba(168, 85, 247, 0.14);
+  --d2pt-border: rgba(168, 85, 247, 0.45);
+  --d2pt-label: #c084fc;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
@@ -28,7 +31,41 @@
   --warning: #d97706;
   --error: #dc2626;
   --chart-2: #7c3aed;
+  --d2pt-bg: rgba(124, 58, 237, 0.09);
+  --d2pt-border: rgba(124, 58, 237, 0.38);
+  --d2pt-label: #7c3aed;
   color-scheme: light;
+}
+.d2pt-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: middle;
+  background-color: var(--d2pt-bg);
+  border: 1px solid var(--d2pt-border);
+}
+.d2pt-lbl { color: var(--d2pt-label); }
+.fp-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: middle;
+}
+.d2pt-tooltip {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  background-color: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--d2pt-border);
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+  max-width: 260px;
+  font-size: 11px;
+  line-height: 1.35;
 }
 html, body {
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

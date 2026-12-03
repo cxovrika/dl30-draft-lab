@@ -148,11 +148,12 @@
           <div class="flex flex-wrap items-center gap-1">
             <button id="tab-left-pools" class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-semibold" data-ltab="pools" data-active="true">GL &amp; RISE Pools</button>
             <button id="tab-left-grid" class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-semibold" data-ltab="grid" data-active="false">Hero Grid (127)</button>
+            <span id="d2pt-pools-legend" class="hidden d2pt-pill h-[18px] gap-1 px-1.5 rounded font-mono text-[10px] cursor-help" data-d2pt-legend="1"><span class="d2pt-lbl font-semibold">D2PT</span><span class="text-[var(--muted-foreground)]">&lt;8.5k WR</span></span>
           </div>
           <div class="flex items-center gap-1.5">
             <input id="hero-search" type="text" placeholder="Search hero (/)"
               class="w-32 sm:w-40 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
-            <span id="grid-hover-name" class="font-medium text-[var(--muted-foreground)] truncate max-w-[125px] hidden sm:inline">Hover portrait</span>
+            <span id="grid-hover-name" class="font-medium text-[var(--muted-foreground)] truncate max-w-[170px] hidden sm:inline">Hover portrait</span>
           </div>
         </div>
 
@@ -216,19 +217,20 @@
           <div id="combos-live-panel" class="min-w-0"></div>
         </div>
 
-        <!-- 3. AVAILABLE THREATS & COUNTERS -->
+        <!-- 3. 1ST PICKS & FOLLOW-UPS / THREATS / COUNTERS -->
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 space-y-1.5">
           <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
             <div class="flex items-center gap-1">
-              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-tview="threats" data-active="true">Enemy Threats</button>
-              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-tview="counters" data-active="false">Counters vs Enemy</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-tview="first_picks" data-active="true">1st Picks</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-tview="threats" data-active="false">Enemy Threats</button>
+              <button class="pill-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]" data-tview="counters" data-active="false">Counters</button>
             </div>
             <label class="flex items-center gap-1 text-[var(--muted-foreground)] cursor-pointer">
               <input id="chk-open-roles" type="checkbox" checked class="accent-[var(--primary)]" />
               Open roles
             </label>
           </div>
-          <div id="threats-live-panel" class="space-y-1 max-h-[180px] overflow-y-auto pr-0.5"></div>
+          <div id="threats-live-panel" class="space-y-1 max-h-[210px] overflow-y-auto pr-0.5"></div>
         </div>
 
       </aside>
@@ -281,7 +283,7 @@
       leftTab: 'pools', // 'pools' (combined GL & RISE default) | 'grid'
       highlightPoolPos: 0, highlightPoolSide: null,
       gridFilter: 'all', attrFilter: 'all', search: '',
-      comboView: 'both', threatView: 'threats', openRolesOnly: true,
+      comboView: 'both', threatView: 'first_picks', openRolesOnly: true,
       timerOn: false, timerPaused: false, turnSecs: 30, reserve: { ally: 130, opp: 130 },
     };
 
@@ -1393,6 +1395,7 @@
              </div>`
           : `<div class="text-xs text-[var(--muted-foreground)] truncate leading-tight mt-0.5">${esc(s.reason)}</div>`;
 
+        const d2Badge = DL30.d2ptBadge(s.h, s.pos || (s.roles && s.roles[0]) || null, { compact: true });
         return `
           <button class="sugg-chip flex items-center gap-2 p-1.5 rounded-lg bg-[var(--background)] border ${isStaged ? 'border-[var(--warning)]' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-left min-w-0 transition-colors" data-sidx="${idx}" data-sh="${esc(s.h)}">
             <span class="relative inline-block w-11 h-7 rounded overflow-hidden border border-[var(--border)] shrink-0 ${!isPick ? 'ban-slash' : ''}">
@@ -1402,7 +1405,10 @@
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1">
                 <span class="text-xs font-semibold truncate leading-tight">${esc(s.h)}</span>
-                ${s.recText ? `<span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">${esc(s.recText)}</span>` : ''}
+                <span class="inline-flex items-center gap-1 shrink-0">
+                  ${s.recText ? `<span class="font-mono text-xs font-semibold text-[var(--foreground)]">${esc(s.recText)}</span>` : ''}
+                  ${d2Badge}
+                </span>
               </div>
               ${detailHtml}
             </div>
@@ -1445,18 +1451,23 @@
           btn.addEventListener('mouseenter', () => {
             const st = s.st;
             const roleTag = (s.roles && s.roles.length) ? fmtRolesBadge(s.roles) : '';
+            const d2 = DL30.getD2pt(s.h, s.pos || (s.roles && s.roles[0]) || null);
             const headStats = st
               ? `${esc(s.targetTeam.tag)} picked: <strong>${st.pw}W–${st.pl}L</strong>` +
-                (st.p1 ? ` • P1 opener ${st.p1}×` : '') +
+                (st.p1 ? ` • 1st-pick ${st.p1}× (${st.p1_fp || 0}× #8, ${st.p1_sp || 0}× #9)` : '') +
                 (st.p3 ? ` • P3 closer ${st.p3}×` : '') +
                 (st.ob ? ` • Respect-banned ${st.ob}×` : '')
               : (s.oppCounter?.vw ? `All opps picking ${esc(s.h)} vs ${esc(s.otherTeam.tag)}: <strong>${s.oppCounter.vw}W–${s.oppCounter.vl}L</strong>` : '');
+            const d2Line = d2
+              ? `<div class="mt-0.5 font-mono text-[11px]"><span class="d2pt-pill h-[18px] gap-1 px-1.5 rounded text-[10px]"><span class="d2pt-lbl font-semibold">D2PT &lt;8.5k</span><span>${d2.roleLabel}:</span><strong class="${d2.wr >= 52 ? 'text-[var(--success)]' : d2.wr <= 48 ? 'text-[var(--error)]' : ''}">${d2.wr.toFixed(1)}%</strong><span class="text-[var(--muted-foreground)]">(${Number(d2.m).toLocaleString()}g)</span></span></div>`
+              : '';
             let body = `
               <div class="flex items-center gap-2 pb-1.5 border-b border-[var(--border)]">
                 ${heroImg(s.h, 'w-12 h-7 rounded object-cover border border-[var(--border)] shrink-0', !isPick)}
                 <div class="min-w-0">
                   <div class="font-bold text-xs">${esc(s.h)} ${roleTag ? `<span class="font-mono ${s.roles.length > 1 ? 'text-[var(--warning)]' : 'text-[var(--primary)]'}">${esc(roleTag)}</span>` : ''}</div>
                   <div class="text-xs text-[var(--muted-foreground)]">${headStats}</div>
+                  ${d2Line}
                 </div>
               </div>`;
             if (!isPick && s.combos && s.combos.length) {
@@ -1707,8 +1718,10 @@
       grid.innerHTML = list.map(x => {
         const h = x.h, isUsed = used.has(h), isStaged = stagedSet.has(h);
         const isOppT = threatScore(opp, h) >= 0.25, isAllyP = (ally.heroes[h]?.pn || 0) >= 1, isCnt = (opp.heroes[h]?.vw || 0) >= 1;
+        const d2 = DL30.getD2pt(h);
+        const tip = d2 ? `${h} • D2PT <8.5k: ${d2.wr.toFixed(1)}% (${Number(d2.m).toLocaleString()}g)` : h;
         return `
-          <button class="hero-btn relative aspect-[16/9] rounded overflow-hidden bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] ${isStaged ? 'staged-ring' : ''}" data-hero="${esc(h)}" ${isUsed ? 'disabled' : ''} title="${esc(h)}">
+          <button class="hero-btn relative aspect-[16/9] rounded overflow-hidden bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] ${isStaged ? 'staged-ring' : ''}" data-hero="${esc(h)}" ${isUsed ? 'disabled' : ''} title="${esc(tip)}">
             ${heroImg(h, 'w-full h-full object-cover', false)}
             <div class="absolute top-0.5 right-0.5 flex gap-0.5">
               ${isOppT ? `<span class="w-1.5 h-1.5 rounded-full bg-[var(--error)] ring-1 ring-black/75"></span>` : ''}
@@ -1721,7 +1734,10 @@
       const hoverEl = document.getElementById('grid-hover-name');
       grid.querySelectorAll('.hero-btn').forEach(btn => {
         btn.addEventListener('click', ev => stageHero(btn.dataset.hero, null, ev.shiftKey));
-        btn.addEventListener('mouseenter', () => { hoverEl.textContent = btn.dataset.hero; });
+        btn.addEventListener('mouseenter', () => {
+          const d2 = DL30.getD2pt(btn.dataset.hero);
+          hoverEl.textContent = d2 ? `${btn.dataset.hero} • D2PT ${Math.round(d2.wr)}%` : btn.dataset.hero;
+        });
       });
     }
 
@@ -1732,6 +1748,8 @@
       const used = getUsedHeroes();
       const stagedSet = getStagedHeroSet();
       const listEl = document.getElementById('player-pools-list');
+      const d2Legend = document.getElementById('d2pt-pools-legend');
+      if (d2Legend) d2Legend.classList.toggle('hidden', !DL30.is742Scope() || !DL30._d2pt);
 
       const dataBySide = {
         ally: {
@@ -1770,14 +1788,26 @@
             const wr = Math.round((e.w / Math.max(1, e.n)) * 100);
             const recCls = wr >= 60 ? 'text-[var(--success)]' : (wr <= 40 ? 'text-[var(--error)]' : 'text-[var(--foreground)]');
             const chipBorder = isStaged ? 'staged-ring border-[var(--warning)]' : isPickedHere ? 'border-[var(--success)] bg-[var(--success)]/10' : 'border-[var(--border)] hover:border-[var(--primary)]';
+            const hst = team.heroes && team.heroes[e.h];
+            const firstTag = (hst && hst.p1 > 0)
+              ? `<span class="fp-pill absolute top-0 left-0 z-10 h-[11px] px-0.5 bg-[var(--warning)] text-[#0b0e14] font-mono text-[8px] font-extrabold rounded-br">${hst.p1 > 1 ? `1×${hst.p1}` : '1st'}</span>`
+              : '';
+            const d2Chip = DL30.d2ptBadge(e.h, r.pos, { compact: true, tiny: true });
 
             return `
-              <button class="pool-chip inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--card)] border ${chipBorder} text-[11px] leading-none transition-colors"
+              <button class="pool-chip inline-flex items-center gap-1 px-1 py-0.5 rounded bg-[var(--card)] border ${chipBorder} transition-colors"
                 data-pside="${side}" data-ppos="${r.pos}" data-phero="${esc(e.h)}" data-eidx="${eidx}" ${isDenied || isPickedHere ? 'disabled' : ''}>
-                <span class="relative inline-block w-7 h-[17px] rounded overflow-hidden border border-[var(--border)] shrink-0 ${isDenied ? 'ban-slash' : ''}">
+                <span class="relative inline-block ${d2Chip ? 'w-10 h-6' : 'w-8 h-[19px]'} rounded overflow-hidden border ${hst && hst.p1 > 0 ? 'border-[var(--warning)]/60' : 'border-[var(--border)]'} shrink-0 ${isDenied ? 'ban-slash' : ''}">
                   ${heroImg(e.h, 'w-full h-full object-cover', isDenied)}
+                  ${firstTag}
                 </span>
-                <span class="font-mono font-semibold ${recCls}">${e.w}-${e.l}</span>
+                ${d2Chip
+                  ? `<span class="inline-flex flex-col items-center justify-center gap-[2px] min-w-[26px]">
+                       <span class="font-mono text-[11px] font-bold leading-none ${recCls}">${e.w}-${e.l}</span>
+                       ${d2Chip}
+                     </span>`
+                  : `<span class="font-mono text-[11px] font-semibold leading-none ${recCls}">${e.w}-${e.l}</span>`
+                }
               </button>`;
           }).join('');
 
@@ -1839,13 +1869,23 @@
         });
         btn.addEventListener('mouseenter', () => {
           const wr = Math.round((entry.w / Math.max(1, entry.n)) * 100);
+          const hst = team.heroes && team.heroes[hero];
+          const d2 = DL30.getD2pt(hero, pos);
           const relCombos = combos.filter(c => !c.curBroken && c.items.some(it => it.h === hero));
+          const p1Line = (hst && hst.p1 > 0)
+            ? `<div class="font-mono text-[11px] text-[var(--warning)]">1st Pick: <strong>${hst.p1}×</strong> (#8 FP: ${hst.p1_fp || 0}× • #9 SP: ${hst.p1_sp || 0}×) • ${hst.p1_w || 0}W–${hst.p1_l || 0}L</div>`
+            : '';
+          const d2Line = d2
+            ? `<div class="mt-0.5 font-mono text-[11px]"><span class="d2pt-pill h-[18px] gap-1 px-1.5 rounded text-[10px]"><span class="d2pt-lbl font-semibold">D2PT &lt;8.5k</span><span>${d2.roleLabel}:</span><strong class="${d2.wr >= 52 ? 'text-[var(--success)]' : d2.wr <= 48 ? 'text-[var(--error)]' : ''}">${d2.wr.toFixed(1)}%</strong><span class="text-[var(--muted-foreground)]">(${Number(d2.m).toLocaleString()}g)</span></span></div>`
+            : '';
           let html = `
             <div class="flex items-center gap-2 pb-1.5 border-b border-[var(--border)]">
               ${heroImg(hero, 'w-12 h-7 rounded object-cover border border-[var(--border)] shrink-0', false)}
               <div class="min-w-0">
                 <div class="font-bold text-xs">${esc(hero)} <span class="text-[var(--muted-foreground)] font-normal">(${esc(r.player)} • P${pos})</span></div>
                 <div class="font-mono text-xs text-[var(--muted-foreground)]">${entry.w}W–${entry.l}L (${wr}%) • KDA ${esc(entry.kda)} • ${entry.gpm} GPM</div>
+                ${p1Line}
+                ${d2Line}
               </div>
             </div>`;
           if (relCombos.length) {
@@ -2020,12 +2060,129 @@
       panel.querySelectorAll('.combo-hero-click').forEach(el => el.addEventListener('click', ev => stageHero(el.dataset.ch, null, ev.shiftKey)));
     }
 
-    // ==================== RENDER: COMPACT THREATS & COUNTERS ====================
+    // ==================== RENDER: 1ST PICKS & FOLLOW-UPS / THREATS / COUNTERS ====================
     function renderThreatsPanel() {
       const opp = getOpp(), ally = getAlly(), used = getUsedHeroes(), preview = getPreviewAction();
       const panel = document.getElementById('threats-live-panel');
+      const pList = Array.isArray(preview) ? preview : (preview ? [preview] : []);
 
-      if (state.threatView === 'threats') {
+      const renderFirstPicksList = (oppFilled, oppIsFp) => {
+        let rows = Object.entries(opp.heroes || {})
+          .filter(([h, st]) => !used.has(h) && st.p1 > 0)
+          .map(([h, st]) => {
+            const roles = getHeroRoles(opp, h);
+            const activeCnt = oppIsFp ? (st.p1_fp || 0) : (st.p1_sp || 0);
+            return { h, st, roles, activeCnt, open: !roles.length || roles.some(r => !oppFilled.has(r.p)) };
+          });
+        if (state.openRolesOnly) rows = rows.filter(r => r.open);
+        rows.sort((a, b) => (b.activeCnt - a.activeCnt) || (b.st.p1 - a.st.p1) || ((b.st.p1_w || 0) - (a.st.p1_w || 0)) || (b.st.ob - a.st.ob));
+
+        const hdr = `<div class="flex items-center justify-between gap-2 px-1 pb-0.5 text-[11px] font-mono text-[var(--muted-foreground)]">
+          <span>${esc(opp.tag)} Phase 1 Openers • <strong class="text-[var(--warning)]">Opp has ${oppIsFp ? 'FP #8' : 'SP #9'}</strong></span>
+          <span>${rows.length} hero${rows.length === 1 ? '' : 'es'}</span>
+        </div>`;
+
+        if (!rows.length) {
+          return hdr + `<div class="text-xs text-[var(--muted-foreground)] px-1 py-2">No Phase 1 openers recorded for ${esc(opp.tag)} in this scope.</div>`;
+        }
+
+        return hdr + rows.map(r => {
+          const isSt = pList.some(a => a.hero === r.h);
+          const rem = isSt && pList.length > 0 && (pList[0].t === 'B' || pList[0].side === 'ally');
+          const rStr = r.roles.map(x => `P${x.p}`).join('/');
+          const topPos = r.roles[0]?.p || null;
+          const fpCnt = r.st.p1_fp || 0, spCnt = r.st.p1_sp || 0;
+          const slotBadges = [
+            fpCnt ? `<span class="fp-pill h-[16px] px-1 rounded font-mono text-[10px] shrink-0 ${oppIsFp ? 'bg-[var(--warning)]/20 text-[var(--warning)] font-bold border border-[var(--warning)]/40' : 'bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)]'}">#8×${fpCnt}</span>` : '',
+            spCnt ? `<span class="fp-pill h-[16px] px-1 rounded font-mono text-[10px] shrink-0 ${!oppIsFp ? 'bg-[var(--warning)]/20 text-[var(--warning)] font-bold border border-[var(--warning)]/40' : 'bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)]'}">#9×${spCnt}</span>` : '',
+          ].filter(Boolean).join('');
+          const p1Rec = (r.st.p1_w != null) ? `${r.st.p1_w}-${r.st.p1_l}` : `${r.st.pw}-${r.st.pl}`;
+          return `
+            <div class="threat-row flex items-center justify-between gap-1.5 px-2 py-1 rounded bg-[var(--background)] border ${rem ? 'combo-broken-preview' : isSt ? 'border-[var(--warning)]' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-xs cursor-pointer" data-th="${esc(r.h)}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="relative inline-block w-9 h-5 rounded overflow-hidden border border-[var(--border)] shrink-0 ${rem ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full object-cover', rem)}</span>
+                <span class="font-medium truncate">${esc(r.h)}</span>
+                ${rStr ? `<span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${rStr}</span>` : ''}
+                ${slotBadges}
+              </div>
+              <div class="flex items-center gap-1.5 font-mono text-[11px] shrink-0">
+                ${rem ? `<span class="text-[var(--error)] font-bold">REMOVED</span>` : `<span class="text-[var(--foreground)] font-semibold">${p1Rec}${r.st.ob ? `<span class="text-[var(--muted-foreground)] font-normal"> • ${r.st.ob}b</span>` : ''}</span>`}
+                ${DL30.d2ptBadge(r.h, topPos)}
+              </div>
+            </div>`;
+        }).join('');
+      };
+
+      if (state.threatView === 'first_picks') {
+        const oppFilled = getFilledPositions('opp');
+        const oppIsFp = state.fpSide === 'opp';
+        const oppFirstPick = getPickedBySide('opp').find(a => a.o === 8 || a.o === 9);
+
+        if (oppFirstPick) {
+          const opener = oppFirstPick.hero;
+          const allMatches = opp.matches || [];
+          let matched = allMatches.filter(m => (m.draft || []).some(d => d.by === 'team' && d.t === 'P' && d.h === opener && (d.o === 8 || d.o === 9)));
+          let exactP1 = true;
+          if (!matched.length) {
+            matched = allMatches.filter(m => (m.draft || []).some(d => d.by === 'team' && d.t === 'P' && d.h === opener));
+            exactP1 = false;
+          }
+
+          if (matched.length > 0) {
+            const followMap = {};
+            matched.forEach(m => {
+              (m.draft || []).forEach(d => {
+                if (d.by !== 'team' || d.t !== 'P' || d.h === opener) return;
+                if (!followMap[d.h]) followMap[d.h] = { h: d.h, n: 0, w: 0, l: 0, posCnt: {} };
+                followMap[d.h].n += 1;
+                if (m.win) followMap[d.h].w += 1;
+                else followMap[d.h].l += 1;
+                if (d.pos) followMap[d.h].posCnt[d.pos] = (followMap[d.h].posCnt[d.pos] || 0) + 1;
+              });
+            });
+            let fRows = Object.values(followMap).map(r => {
+              const roles = Object.entries(r.posCnt).map(([p, c]) => ({ p: Number(p), c })).sort((a, b) => b.c - a.c);
+              const isUsed = used.has(r.h);
+              return { ...r, roles, isUsed, open: !roles.length || roles.some(x => !oppFilled.has(x.p)) };
+            });
+            if (state.openRolesOnly) fRows = fRows.filter(r => r.isUsed || r.open);
+            fRows.sort((a, b) => (a.isUsed - b.isUsed) || (b.n - a.n) || (b.w - a.w) || a.h.localeCompare(b.h));
+
+            const wins = matched.filter(m => m.win).length;
+            const hdr = `
+              <div class="flex items-center justify-between gap-2 px-1.5 py-1 rounded bg-[var(--warning)]/10 border border-[var(--warning)]/40 text-[11px]">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--foreground)] min-w-0">
+                  <span class="inline-block w-7 h-4 rounded overflow-hidden border border-[var(--warning)] shrink-0">${heroImg(opener, 'w-full h-full object-cover', false)}</span>
+                  <span class="truncate">${exactP1 ? `After ${esc(opp.tag)} 1st-Picks ${esc(opener)}` : `In ${esc(opp.tag)} ${esc(opener)} games`}</span>
+                </span>
+                <span class="font-mono text-[var(--warning)] font-bold shrink-0">${matched.length}g (${wins}-${matched.length - wins})</span>
+              </div>`;
+
+            panel.innerHTML = hdr + fRows.map(r => {
+              const isSt = pList.some(a => a.hero === r.h);
+              const rem = isSt && pList.length > 0 && (pList[0].t === 'B' || pList[0].side === 'ally');
+              const rStr = r.roles.map(x => `P${x.p}`).join('/');
+              const topPos = r.roles[0]?.p || null;
+              return `
+                <div class="${r.isUsed ? 'opacity-45' : 'threat-row cursor-pointer'} flex items-center justify-between gap-1.5 px-2 py-1 rounded bg-[var(--background)] border ${rem ? 'combo-broken-preview' : isSt ? 'border-[var(--warning)]' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-xs" ${r.isUsed ? '' : `data-th="${esc(r.h)}"`}>
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="relative inline-block w-9 h-5 rounded overflow-hidden border border-[var(--border)] shrink-0 ${rem || r.isUsed ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full object-cover', rem || r.isUsed)}</span>
+                    <span class="font-medium truncate">${esc(r.h)}</span>
+                    ${rStr ? `<span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${rStr}</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5 font-mono text-[11px] shrink-0">
+                    ${r.isUsed ? `<span class="text-[var(--muted-foreground)]">USED</span>` : rem ? `<span class="text-[var(--error)] font-bold">REMOVED</span>` : `<span class="text-[var(--foreground)] font-semibold">${r.n}/${matched.length}</span><span class="text-[var(--muted-foreground)]">(${r.w}-${r.l})</span>`}
+                    ${DL30.d2ptBadge(r.h, topPos)}
+                  </div>
+                </div>`;
+            }).join('');
+          } else {
+            panel.innerHTML = `<div class="px-1.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] mb-1">0 historical ${esc(opp.tag)} games with <strong class="text-[var(--foreground)]">${esc(opener)}</strong> in this scope.</div>` + renderFirstPicksList(oppFilled, oppIsFp);
+          }
+        } else {
+          panel.innerHTML = renderFirstPicksList(oppFilled, oppIsFp);
+        }
+      } else if (state.threatView === 'threats') {
         const oppFilled = getFilledPositions('opp');
         let rows = Object.entries(opp.heroes)
           .filter(([h, st]) => !used.has(h) && (st.pn > 0 || st.ob >= 3))
@@ -2037,19 +2194,21 @@
         rows.sort((a, b) => b.score - a.score);
 
         panel.innerHTML = rows.map(r => {
-          const pList = Array.isArray(preview) ? preview : (preview ? [preview] : []);
           const isSt = pList.some(a => a.hero === r.h);
           const rem = isSt && pList.length > 0 && (pList[0].t === 'B' || pList[0].side === 'ally');
           const rStr = r.roles.map(x => `P${x.p}`).join('/');
+          const topPos = r.roles[0]?.p || null;
           return `
-            <div class="threat-row flex items-center justify-between gap-2 px-2 py-1 rounded bg-[var(--background)] border ${rem ? 'combo-broken-preview' : isSt ? 'border-[var(--warning)]' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-xs cursor-pointer" data-th="${esc(r.h)}">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="relative inline-block w-10 h-5 rounded overflow-hidden border border-[var(--border)] shrink-0 ${rem ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full object-cover', rem)}</span>
+            <div class="threat-row flex items-center justify-between gap-1.5 px-2 py-1 rounded bg-[var(--background)] border ${rem ? 'combo-broken-preview' : isSt ? 'border-[var(--warning)]' : 'border-[var(--border)] hover:border-[var(--primary)]'} text-xs cursor-pointer" data-th="${esc(r.h)}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="relative inline-block w-9 h-5 rounded overflow-hidden border border-[var(--border)] shrink-0 ${rem ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full object-cover', rem)}</span>
                 <span class="font-medium truncate">${esc(r.h)}</span>
-                ${rStr ? `<span class="font-mono text-[var(--muted-foreground)]">${rStr}</span>` : ''}
+                ${rStr ? `<span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${rStr}</span>` : ''}
+                ${r.st.p1 ? `<span class="fp-pill h-[16px] px-1 rounded bg-[var(--warning)]/20 text-[var(--warning)] border border-[var(--warning)]/40 font-mono text-[9px] font-bold shrink-0">1st×${r.st.p1}</span>` : ''}
               </div>
-              <div class="font-mono text-[var(--muted-foreground)] shrink-0">
-                ${rem ? `<span class="text-[var(--error)] font-bold">REMOVED</span>` : `${r.st.pw}-${r.st.pl} • ${r.st.ob}b`}
+              <div class="flex items-center gap-1.5 font-mono text-[11px] shrink-0">
+                ${rem ? `<span class="text-[var(--error)] font-bold">REMOVED</span>` : `<span class="text-[var(--foreground)] font-semibold">${r.st.pw}-${r.st.pl}<span class="text-[var(--muted-foreground)] font-normal"> • ${r.st.ob}b</span></span>`}
+                ${DL30.d2ptBadge(r.h, topPos)}
               </div>
             </div>`;
         }).join('') || `<div class="text-xs text-[var(--muted-foreground)]">No open-role threats remaining.</div>`;
@@ -2060,19 +2219,22 @@
           .map(([h, st]) => {
             const inAlly = (ally.heroes[h]?.pn || 0) > 0;
             const aRoles = getHeroRoles(ally, h);
-            return { h, st, inAlly, open: !aRoles.length || aRoles.some(r => !allyFilled.has(r.p)) };
+            return { h, st, inAlly, aRoles, open: !aRoles.length || aRoles.some(r => !allyFilled.has(r.p)) };
           });
         if (state.openRolesOnly) rows = rows.filter(r => r.open);
         rows.sort((a, b) => (b.inAlly - a.inAlly) || (b.st.vw - a.st.vw));
 
         panel.innerHTML = rows.map(r => `
-          <div class="threat-row flex items-center justify-between gap-2 px-2 py-1 rounded bg-[var(--background)] border ${r.inAlly ? 'border-[var(--success)]/50' : 'border-[var(--border)]'} hover:border-[var(--primary)] text-xs cursor-pointer" data-th="${esc(r.h)}">
-            <div class="flex items-center gap-2 min-w-0">
-              ${heroImg(r.h, 'w-10 h-5 rounded object-cover border border-[var(--border)] shrink-0', false)}
+          <div class="threat-row flex items-center justify-between gap-1.5 px-2 py-1 rounded bg-[var(--background)] border ${r.inAlly ? 'border-[var(--success)]/50' : 'border-[var(--border)]'} hover:border-[var(--primary)] text-xs cursor-pointer" data-th="${esc(r.h)}">
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${heroImg(r.h, 'w-9 h-5 rounded object-cover border border-[var(--border)] shrink-0', false)}
               <span class="font-medium truncate">${esc(r.h)}</span>
-              ${r.inAlly ? `<span class="text-[var(--primary)] font-semibold">${esc(ally.tag)}</span>` : ''}
+              ${r.inAlly ? `<span class="text-[var(--primary)] font-semibold shrink-0">${esc(ally.tag)}</span>` : ''}
             </div>
-            <span class="font-mono text-[var(--success)] shrink-0">${r.st.vw}W–${r.st.vl}L (all opps vs ${esc(opp.tag)})</span>
+            <div class="flex items-center gap-1.5 font-mono text-[11px] shrink-0">
+              <span class="text-[var(--success)]">${r.st.vw}W–${r.st.vl}L vs ${esc(opp.tag)}</span>
+              ${DL30.d2ptBadge(r.h, r.aRoles[0]?.p || null)}
+            </div>
           </div>`).join('') || `<div class="text-xs text-[var(--muted-foreground)]">No historical counters remaining.</div>`;
       }
 
@@ -2146,7 +2308,7 @@
           state.comboView = params.get('cview');
           document.querySelectorAll('.pill-btn[data-cview]').forEach(b => b.dataset.active = (b.dataset.cview === state.comboView));
         }
-        if (params.get('tview') === 'threats' || params.get('tview') === 'counters') {
+        if (new Set(['first_picks', 'threats', 'counters']).has(params.get('tview'))) {
           state.threatView = params.get('tview');
           document.querySelectorAll('.pill-btn[data-tview]').forEach(b => b.dataset.active = (b.dataset.tview === state.threatView));
         }

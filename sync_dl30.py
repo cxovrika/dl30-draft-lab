@@ -238,7 +238,7 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
             "fp_g": 0, "fp_w": 0, "sp_g": 0, "sp_w": 0,
             "dur_sum": 0,
             "roster": {str(p["pos"]): p["name"] for p in t["players"]},
-            "heroes": defaultdict(lambda: {"pn": 0, "pw": 0, "pl": 0, "p1": 0, "p3": 0, "bn": 0, "ob": 0, "vn": 0, "vw": 0, "vl": 0, "pos": Counter()}),
+            "heroes": defaultdict(lambda: {"pn": 0, "pw": 0, "pl": 0, "p1": 0, "p1_fp": 0, "p1_sp": 0, "p1_w": 0, "p1_l": 0, "p3": 0, "bn": 0, "ob": 0, "vn": 0, "vw": 0, "vl": 0, "pos": Counter()}),
             "pools_raw": {str(pos): defaultdict(lambda: {"n": 0, "w": 0, "l": 0, "k": 0, "d": 0, "a": 0, "gpm": 0}) for pos in range(1, 6)},
             "duos_raw": {},
             "trios_raw": {},
@@ -413,7 +413,12 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
                     hs["pn"] += 1
                     if won: hs["pw"] += 1
                     else: hs["pl"] += 1
-                    if ph == 1: hs["p1"] += 1
+                    if ph == 1:
+                        hs["p1"] += 1
+                        if o == 8: hs["p1_fp"] += 1
+                        elif o == 9: hs["p1_sp"] += 1
+                        if won: hs["p1_w"] += 1
+                        else: hs["p1_l"] += 1
                     elif ph == 3: hs["p3"] += 1
                     pinfo = by_hid.get(hid)
                     if pinfo and pinfo["pos"]:
@@ -512,7 +517,8 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
         heroes_clean = {
             hname: {
                 "pn": st["pn"], "pw": st["pw"], "pl": st["pl"],
-                "p1": st["p1"], "p3": st["p3"],
+                "p1": st["p1"], "p1_fp": st["p1_fp"], "p1_sp": st["p1_sp"],
+                "p1_w": st["p1_w"], "p1_l": st["p1_l"], "p3": st["p3"],
                 "bn": st["bn"], "ob": st["ob"],
                 "vn": st["vn"], "vw": st["vw"], "vl": st["vl"],
                 "pos": dict(st["pos"]),
@@ -590,9 +596,107 @@ def compile_scope(dl30_matches, pre_matches, rosters, heroes_list, hero_by_id, s
     }
 
 
+def fetch_text(url, retries=4):
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "dl30-draft-lab/1.0"})
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                return resp.read().decode("utf-8", errors="ignore")
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < retries - 1:
+                time.sleep(5.0 * (attempt + 1))
+                continue
+            raise
+        except Exception:
+            if attempt < retries - 1:
+                time.sleep(2.5 * (attempt + 1))
+                continue
+            raise
+
+
+def fetch_d2pt_stats(hero_by_id):
+    """Fetch Patch 7.42a <8500 MMR (7000-8500, last 8d) overall + Pos 1-5 winrates from Dota2ProTracker."""
+    pages = [
+        ("all", "https://dota2protracker.com/meta"),
+        ("1", "https://dota2protracker.com/meta?position=pos%201"),
+        ("2", "https://dota2protracker.com/meta?position=pos%202"),
+        ("3", "https://dota2protracker.com/meta?position=pos%203"),
+        ("4", "https://dota2protracker.com/meta?position=pos%204"),
+        ("5", "https://dota2protracker.com/meta?position=pos%205"),
+    ]
+    entry_re = re.compile(
+        r'\{hero_id:(\d+),hero_name:"([^"]+)",npc:"[^"]+",position:"([^"]+)",mmr:(\d+),period:"([^"]+)"'
+        r'.*?tier:"([^"]*)".*?matches:(\d+).*?wins:(\d+),win_rate:([0-9.]+)',
+        re.S,
+    )
+    # Match each hero object individually without crossing into next hero_id
+    chunk_re = re.compile(r'\{hero_id:\d+,hero_name:"[^"]+"[^\}]{0,700}?meta_score:')
+    heroes_out = defaultdict(dict)
+    mmr_seen = 7000
+    period_seen = "8"
+
+    for idx, (pkey, url) in enumerate(pages):
+        if idx > 0:
+            time.sleep(2.8)
+        html = fetch_text(url)
+        matched = 0
+        for chunk in chunk_re.findall(html):
+            m = entry_re.search(chunk)
+            if not m:
+                continue
+            hid = int(m.group(1))
+            hname = hero_by_id.get(hid) or m.group(2)
+            mmr_seen = int(m.group(4))
+            period_seen = m.group(5)
+            tier = m.group(6)
+            matches = int(m.group(7))
+            wins = int(m.group(8))
+            wr_raw = float(m.group(9))
+            wr_pct = round(wr_raw * 100.0, 1) if wr_raw <= 1.0 else round(wr_raw, 1)
+            if matches <= 0:
+                continue
+            # Keep the entry with the highest match count per (hero, pos)
+            prev = heroes_out[hname].get(pkey)
+            if not prev or matches > prev["m"]:
+                heroes_out[hname][pkey] = {"wr": wr_pct, "m": matches, "w": wins, "tier": tier}
+                matched += 1
+        print(f"  D2PT {pkey:3s}: parsed {matched} heroes")
+
+    if len(heroes_out) < 80:
+        raise RuntimeError(f"D2PT parsed too few heroes ({len(heroes_out)})")
+
+    return {
+        "meta": {
+            "source": "Dota2ProTracker",
+            "mmr": f"{mmr_seen}-8500",
+            "period": f"{period_seen}d",
+            "patch": "7.42a",
+            "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "hero_count": len(heroes_out),
+        },
+        "heroes": dict(sorted(heroes_out.items())),
+    }
+
+
+def should_refresh_d2pt(path, max_age_hours=3.0):
+    if not os.path.exists(path):
+        return True
+    try:
+        d = json.load(open(path, "r", encoding="utf-8"))
+        iso = (d.get("meta") or {}).get("updated_at")
+        if not iso:
+            return True
+        dt = datetime.datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+        age_h = (datetime.datetime.now(datetime.timezone.utc) - dt).total_seconds() / 3600.0
+        return age_h >= max_age_hours
+    except Exception:
+        return True
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--force-rebuild", action="store_true", help="Force rebuilding dl30.json, pre_dl30.json, p741.json, and all_742.json")
+    parser.add_argument("--force-d2pt", action="store_true", help="Force refreshing d2pt.json from Dota2ProTracker")
     parser.add_argument("--max-new", type=int, default=45, help="Max new DL30 match details to fetch per run")
     args = parser.parse_args()
 
@@ -606,6 +710,7 @@ def main():
     pre_out = os.path.join(DATA_DIR, "pre_dl30.json")
     p741_out = os.path.join(DATA_DIR, "p741.json")
     all_out = os.path.join(DATA_DIR, "all_742.json")
+    d2pt_out = os.path.join(DATA_DIR, "d2pt.json")
 
     dl30_cache = json.load(open(dl30_cache_path, "r", encoding="utf-8")) if os.path.exists(dl30_cache_path) else {}
     pre_cache = json.load(open(pre_cache_path, "r", encoding="utf-8")) if os.path.exists(pre_cache_path) else {}
@@ -690,6 +795,14 @@ def main():
         print(f"Wrote dl30.json ({dl30_data['meta']['total_maps']}m) & all_742.json ({all_data['meta']['total_maps']}m)")
     else:
         print("No new DL30 matches; outputs unchanged.")
+
+    if args.force_d2pt or should_refresh_d2pt(d2pt_out, max_age_hours=3.0):
+        try:
+            d2pt_data = fetch_d2pt_stats(hero_by_id)
+            open(d2pt_out, "w", encoding="utf-8").write(json.dumps(d2pt_data, separators=(",", ":")))
+            print(f"Wrote {d2pt_out}: {d2pt_data['meta']['hero_count']} heroes ({d2pt_data['meta']['mmr']}, {d2pt_data['meta']['period']})")
+        except Exception as exc:
+            print(f"  ! D2PT refresh skipped ({exc}); keeping existing d2pt.json if present", file=sys.stderr)
 
 
 if __name__ == "__main__":

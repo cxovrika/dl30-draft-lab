@@ -60,6 +60,7 @@
                 <th class="px-2.5 py-2 cursor-pointer" data-msort="bans">Bans</th>
                 <th class="px-2.5 py-2 cursor-pointer" data-msort="p1_bans">P1 Bans</th>
                 <th class="px-2.5 py-2 cursor-pointer" data-msort="wr">Win%</th>
+                <th id="th-d2pt" class="px-2.5 py-2 cursor-pointer" data-msort="d2pt_wr" title="Dota2ProTracker 7000–8500 MMR (Patch 7.42a, 8d)">D2PT &lt;8.5k</th>
                 <th class="px-2.5 py-2">Pos</th>
               </tr>
             </thead>
@@ -133,16 +134,30 @@
       const m = DATA.tournament_meta;
       const n = Math.max(1, m.total_maps);
       const q = hSearch.trim().toLowerCase();
-      const rows = m.heroes.map(r => ({ ...r, wr: r.picks ? (r.wins / r.picks) * 100 : -1 }))
-        .filter(r => !q || r.h.toLowerCase().includes(q));
+      const showD2 = DL30.is742Scope() && !!DL30._d2pt;
+      const thD2 = document.getElementById('th-d2pt');
+      if (thD2) thD2.classList.toggle('hidden', !showD2);
+      const activeSort = (!showD2 && mSort === 'd2pt_wr') ? 'total' : mSort;
+
+      const rows = m.heroes.map(r => {
+        const posEntries = Object.entries(r.pos || {}).sort((a, b) => b[1] - a[1]);
+        const topPos = posEntries[0]?.[0] || null;
+        const d2 = showD2 ? DL30.getD2pt(r.h, topPos) : null;
+        return {
+          ...r,
+          wr: r.picks ? (r.wins / r.picks) * 100 : -1,
+          d2pt_wr: d2 ? Number(d2.wr) : -1,
+          _topPos: topPos,
+          _posTxt: posEntries.slice(0, 2).map(([p]) => `P${p}`).join('/'),
+        };
+      }).filter(r => !q || r.h.toLowerCase().includes(q));
       rows.sort((a, b) => {
         const d = mDir === 'desc' ? -1 : 1;
-        if (mSort === 'h') return a.h.localeCompare(b.h) * d * -1;
-        return ((a[mSort] ?? 0) - (b[mSort] ?? 0)) * d || b.total - a.total || a.h.localeCompare(b.h);
+        if (activeSort === 'h') return a.h.localeCompare(b.h) * d * -1;
+        return ((a[activeSort] ?? 0) - (b[activeSort] ?? 0)) * d || b.total - a.total || a.h.localeCompare(b.h);
       });
 
       document.getElementById('meta-hero-tbody').innerHTML = rows.length ? rows.map(r => {
-        const posTxt = Object.entries(r.pos || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([p]) => `P${p}`).join('/');
         const wrCls = r.picks >= 2 ? (r.wr >= 60 ? 'text-[var(--success)] font-semibold' : r.wr <= 40 ? 'text-[var(--error)]' : '') : 'text-[var(--muted-foreground)]';
         return `
           <tr class="hover:bg-[var(--background)]">
@@ -152,9 +167,10 @@
             <td class="px-2.5 py-1.5 font-mono">${r.bans}</td>
             <td class="px-2.5 py-1.5 font-mono text-[var(--muted-foreground)]">${r.p1_bans}</td>
             <td class="px-2.5 py-1.5 font-mono ${wrCls}">${r.picks ? `${Math.round(r.wr)}% (${r.wins}-${r.losses})` : '—'}</td>
-            <td class="px-2.5 py-1.5 font-mono text-[var(--muted-foreground)]">${esc(posTxt || '—')}</td>
+            ${showD2 ? `<td class="px-2.5 py-1.5 font-mono">${DL30.d2ptBadge(r.h, r._topPos, { decimal: true }) || '—'}</td>` : ''}
+            <td class="px-2.5 py-1.5 font-mono text-[var(--muted-foreground)]">${esc(r._posTxt || '—')}</td>
           </tr>`;
-      }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-[var(--muted-foreground)]">No completed DreamLeague S30 maps yet — auto-syncs hourly once Day 1 starts.</td></tr>`;
+      }).join('') : `<tr><td colspan="${showD2 ? 8 : 7}" class="px-4 py-8 text-center text-[var(--muted-foreground)]">No completed DreamLeague S30 maps yet — auto-syncs hourly once Day 1 starts.</td></tr>`;
     }
 
     function renderRecentMaps() {
@@ -213,7 +229,7 @@
     // Restore meta filters/sort from URL on load
     (function restoreMetaFromUrl() {
       const qp = DL30.getUrlParams();
-      const validSort = new Set(['h', 'total', 'picks', 'bans', 'p1_bans', 'wr']);
+      const validSort = new Set(['h', 'total', 'picks', 'bans', 'p1_bans', 'wr', 'd2pt_wr']);
       if (validSort.has(qp.get('sort'))) mSort = qp.get('sort');
       if (qp.get('dir') === 'asc' || qp.get('dir') === 'desc') mDir = qp.get('dir');
       if (qp.get('tq')) { tSearch = qp.get('tq'); document.getElementById('team-filter').value = tSearch; }

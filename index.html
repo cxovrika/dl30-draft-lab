@@ -57,6 +57,13 @@
 
     <!-- TAB 1: POOLS & OVERVIEW -->
     <section id="panel-overview" class="space-y-4">
+      <div id="overview-d2pt-legend" class="hidden flex items-center justify-end gap-2 text-[11px] text-[var(--muted-foreground)]">
+        <span class="d2pt-pill h-[18px] gap-1 px-1.5 rounded font-mono text-[10px] cursor-help" data-d2pt-legend="1">
+          <span class="d2pt-lbl font-semibold">D2PT &lt;8.5k</span>
+          <span class="text-[var(--foreground)]">7.42a pub WR%</span>
+        </span>
+        <span>Hover any violet badge for role &amp; match count (always shown after Pro W–L)</span>
+      </div>
       <div id="pools-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
       <div id="overview-quadrants" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
     </section>
@@ -170,6 +177,10 @@
     }
 
     function renderOverview(t) {
+      const showD2 = DL30.is742Scope() && !!DL30._d2pt;
+      const d2Leg = document.getElementById('overview-d2pt-legend');
+      if (d2Leg) d2Leg.classList.toggle('hidden', !showD2);
+
       // 5 Player Pool Cards
       document.getElementById('pools-grid').innerHTML = [1, 2, 3, 4, 5].map(pos => {
         const pname = (t.roster && t.roster[String(pos)]) || `Pos ${pos}`;
@@ -193,7 +204,10 @@
                       ${heroImg(e.h, 'w-8 h-5')}
                       <span class="truncate font-medium">${esc(e.h)}</span>
                     </div>
-                    <span class="font-mono text-[11px] font-semibold shrink-0 ${cls}">${e.w}-${e.l}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="font-mono text-[11px] font-semibold ${cls}">${e.w}-${e.l}</span>
+                      ${DL30.d2ptBadge(e.h, pos, { compact: true })}
+                    </div>
                   </div>`;
               }).join('') : `<div class="text-[11px] text-[var(--muted-foreground)] py-2 text-center">No DL30 picks yet</div>`}
             </div>
@@ -246,6 +260,7 @@
       const body = document.getElementById('hero-tbody');
       const drill = document.getElementById('hero-drilldown');
       drill.classList.add('hidden');
+      const showD2 = DL30.is742Scope() && !!DL30._d2pt;
 
       const rows = Object.entries(t.heroes).map(([h, st]) => ({
         h, ...st, total: st.pn + st.bn + st.vn + st.ob,
@@ -259,8 +274,11 @@
           <th class="px-3 py-2">Hero</th><th class="px-3 py-2">Contested</th>
           <th class="px-3 py-2">${esc(t.tag)} Picked</th><th class="px-3 py-2">${esc(t.tag)} Banned</th>
           <th class="px-3 py-2">Picked vs</th><th class="px-3 py-2">Banned vs</th>
+          ${showD2 ? '<th class="px-3 py-2" title="Dota2ProTracker 7000–8500 MMR (Patch 7.42a, 8d)">D2PT &lt;8.5k</th>' : ''}
         </tr>`;
-        body.innerHTML = rows.map(r => `
+        body.innerHTML = rows.map(r => {
+          const topPos = Object.entries(r.pos || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+          return `
           <tr class="hover:bg-[var(--background)] cursor-pointer" data-dh="${esc(r.h)}">
             <td class="px-3 py-1.5 font-medium"><div class="flex items-center gap-2">${heroImg(r.h, 'w-10 h-6')}<span>${esc(r.h)}</span></div></td>
             <td class="px-3 py-1.5 font-mono font-semibold">${r.total} <span class="text-[var(--muted-foreground)]">(${pct(r.total, t.games)}%)</span></td>
@@ -268,26 +286,33 @@
             <td class="px-3 py-1.5 font-mono">${r.bn || '—'}</td>
             <td class="px-3 py-1.5 font-mono">${r.vn ? `${r.vn} (${r.vw}-${r.vl})` : '—'}</td>
             <td class="px-3 py-1.5 font-mono">${r.ob || '—'}</td>
-          </tr>`).join('') || `<tr><td colspan="6" class="px-4 py-6 text-center text-[var(--muted-foreground)]">No hero data yet for ${esc(t.name)}.</td></tr>`;
+            ${showD2 ? `<td class="px-3 py-1.5 font-mono">${DL30.d2ptBadge(r.h, topPos, { decimal: true }) || '—'}</td>` : ''}
+          </tr>`;
+        }).join('') || `<tr><td colspan="${showD2 ? 7 : 6}" class="px-4 py-6 text-center text-[var(--muted-foreground)]">No hero data yet for ${esc(t.name)}.</td></tr>`;
       } else {
         const isBan = state.hcat === 'bn' || state.hcat === 'ob';
+        const colCount = 2 + (state.hcat === 'pn' ? 3 : state.hcat === 'vn' ? 1 : 0) + (showD2 ? 1 : 0);
         head.innerHTML = `<tr>
           <th class="px-3 py-2">Hero</th><th class="px-3 py-2">Count / ${t.games}g</th>
           ${state.hcat === 'pn' ? '<th class="px-3 py-2">Record</th><th class="px-3 py-2">Ph1 / Ph3</th><th class="px-3 py-2">Positions</th>' : ''}
           ${state.hcat === 'vn' ? '<th class="px-3 py-2">Opp Record vs ' + esc(t.tag) + '</th>' : ''}
+          ${showD2 ? '<th class="px-3 py-2" title="Dota2ProTracker 7000–8500 MMR (Patch 7.42a, 8d)">D2PT &lt;8.5k</th>' : ''}
         </tr>`;
         body.innerHTML = rows.map(r => {
           const cnt = r[state.hcat];
           const wr = state.hcat === 'pn' ? pct(r.pw, r.pn) : state.hcat === 'vn' ? pct(r.vw, r.vn) : 0;
-          const posTxt = Object.entries(r.pos || {}).sort((a, b) => b[1] - a[1]).map(([p, c]) => `P${p}:${c}`).join(' ');
+          const posEntries = Object.entries(r.pos || {}).sort((a, b) => b[1] - a[1]);
+          const topPos = posEntries[0]?.[0] || null;
+          const posTxt = posEntries.map(([p, c]) => `P${p}:${c}`).join(' ');
           return `
             <tr class="hover:bg-[var(--background)] cursor-pointer" data-dh="${esc(r.h)}">
               <td class="px-3 py-1.5 font-medium"><div class="flex items-center gap-2"><span class="relative inline-block w-10 h-6 rounded overflow-hidden shrink-0 ${isBan ? 'ban-slash' : ''}">${heroImg(r.h, 'w-full h-full', isBan)}</span><span>${esc(r.h)}</span></div></td>
               <td class="px-3 py-1.5 font-mono font-semibold">${cnt} <span class="text-[var(--muted-foreground)]">(${pct(cnt, t.games)}%)</span></td>
               ${state.hcat === 'pn' ? `<td class="px-3 py-1.5 font-mono ${wr >= 60 ? 'text-[var(--success)]' : wr <= 40 ? 'text-[var(--error)]' : ''}">${r.pw}W–${r.pl}L (${wr}%)</td><td class="px-3 py-1.5 font-mono text-[var(--muted-foreground)]">P1:${r.p1} / P3:${r.p3}</td><td class="px-3 py-1.5 font-mono text-[var(--muted-foreground)]">${esc(posTxt)}</td>` : ''}
               ${state.hcat === 'vn' ? `<td class="px-3 py-1.5 font-mono ${wr >= 60 ? 'text-[var(--error)]' : ''}">${r.vw}W–${r.vl}L (${wr}%)</td>` : ''}
+              ${showD2 ? `<td class="px-3 py-1.5 font-mono">${DL30.d2ptBadge(r.h, topPos, { decimal: true }) || '—'}</td>` : ''}
             </tr>`;
-        }).join('') || `<tr><td colspan="5" class="px-4 py-6 text-center text-[var(--muted-foreground)]">No heroes recorded in this category yet.</td></tr>`;
+        }).join('') || `<tr><td colspan="${colCount}" class="px-4 py-6 text-center text-[var(--muted-foreground)]">No heroes recorded in this category yet.</td></tr>`;
       }
 
       body.querySelectorAll('tr[data-dh]').forEach(tr => tr.addEventListener('click', () => {
