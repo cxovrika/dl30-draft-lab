@@ -2,7 +2,7 @@ name: Sync DreamLeague S30 & Deploy Pages
 
 on:
   schedule:
-    - cron: '*/20 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
