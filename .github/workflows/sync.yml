@@ -35,19 +35,28 @@ jobs:
       - name: Sync DreamLeague S30 matches (OpenDota leagueid=20635)
         run: python3 sync_dl30.py
 
+      - name: Install warding replay parser dependencies
+        continue-on-error: true
+        run: pip install --quiet gem-dota zstandard
+
+      - name: Sync DreamLeague S30 warding replays (incremental)
+        continue-on-error: true
+        run: python3 sync_wards.py --max-new 4 --workers 2
+
       - name: Commit updated data if changed
         id: commit
         run: |
-          if git diff --quiet dl30.json all_742.json pre_dl30.json matches_cache.json d2pt.json; then
+          if git diff --quiet dl30.json all_742.json pre_dl30.json matches_cache.json d2pt.json wards_index.json && [ -z "$(git ls-files --others --exclude-standard wards/)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No new DL30 matches found."
+            echo "No new DL30 matches or warding replays found."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add matches_cache.json dl30.json all_742.json pre_dl30.json d2pt.json
+            git add matches_cache.json dl30.json all_742.json pre_dl30.json d2pt.json wards_index.json wards/
             MAPS=$(python3 -c "import json; print(json.load(open('dl30.json'))['meta']['total_maps'])")
-            git commit -m "chore(sync): DreamLeague S30 data (${MAPS} DL30 maps)"
+            WMAPS=$(python3 -c "import json, os; print(json.load(open('wards_index.json'))['meta']['total_maps'] if os.path.exists('wards_index.json') else 0)")
+            git commit -m "chore(sync): DreamLeague S30 data (${MAPS} DL30 maps, ${WMAPS} ward replays)"
             git push
           fi
 

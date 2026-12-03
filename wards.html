@@ -1,0 +1,2453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DreamLeague S30 — Warding Lab</title>
+  <script src="./tailwindcss.js"></script>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./common.js"></script>
+  <style>
+    :root {
+      --secondary: color-mix(in srgb, var(--border) 48%, var(--card));
+      --card-border: color-mix(in srgb, var(--border) 72%, transparent);
+    }
+    canvas { display: block; touch-action: none; }
+    .pill-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .pill-idle {
+      background: var(--background);
+      color: var(--foreground);
+      border-color: var(--border);
+    }
+    .pill-idle:hover { border-color: var(--primary); }
+    .cue-card { transition: border-color 120ms ease, transform 120ms ease; }
+    .cue-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .cue-selected {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .row-selected {
+      background: color-mix(in srgb, var(--primary) 16%, transparent) !important;
+    }
+    .hero-ico {
+      width: 22px; height: 22px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
+      background: var(--background);
+    }
+    .hero-ico-sm {
+      width: 18px; height: 18px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
+      background: var(--background);
+    }
+    .ward-ico {
+      width: 18px; height: 18px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
+      background: var(--background);
+    }
+    .ico { width: 13px; height: 13px; display: inline-block; vertical-align: -2px; flex-shrink: 0; }
+    .ico-sm { width: 11px; height: 11px; display: inline-block; vertical-align: -1.5px; flex-shrink: 0; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <!-- SHARED DL30 NAVBAR -->
+  <nav class="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto">
+        <a href="./index.html" class="font-bold text-[var(--primary)] mr-1.5 whitespace-nowrap tracking-tight">DL30 Draft Lab</a>
+        <a href="./index.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Team Scout</a>
+        <a href="./simulator.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Draft Simulator</a>
+        <a href="./meta.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Tournament Meta</a>
+        <a href="./wards.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold">Warding</a>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="wards-live-pill" class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[11px] text-[var(--muted-foreground)]">Loading…</span>
+        <button id="dl30-theme-toggle" type="button" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-mono">☀ Light</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-[1440px] mx-auto px-3 sm:px-4 py-3 space-y-3 min-w-0">
+
+    <!-- PENDING MATCH NOTICE (shown only if deep-linked match isn't parsed yet) -->
+    <div id="pendingBanner" class="hidden bg-[var(--card)] border border-[var(--warning)]/60 rounded-lg px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+      <span id="pendingBannerText"></span>
+      <button id="btnDismissPending" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-mono">✕</button>
+    </div>
+
+    <!-- TOURNAMENT TEAM + MATCH SELECTOR BAR -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span id="teamLogoSlot" class="inline-flex items-center shrink-0"></span>
+        <select id="teamSelect" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold text-xs max-w-[200px]"></select>
+        <select id="matchSelect" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium text-xs max-w-[340px]"></select>
+        <div id="focusTeamBar" class="flex flex-wrap items-center gap-1"></div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="scopeMeta" class="font-mono text-[11px] text-[var(--muted-foreground)] hidden xl:inline"></span>
+        <a id="btnScoutTeam" href="./index.html" class="hidden px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-medium text-xs whitespace-nowrap">Team Scout →</a>
+      </div>
+    </section>
+
+    <!-- COACH CUE BAR (Compact 2-line icon-driven value cards) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="cueTabBar" class="flex flex-wrap items-center gap-1 text-xs">
+          <button data-cue="mvp" class="px-2.5 py-1 rounded-md border font-medium pill-active">MVP Wards</button>
+          <button data-cue="kills" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Led to Kills</button>
+          <button data-cue="dewards" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Fast Dewards</button>
+          <button data-cue="sneaky" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Tree-Cut / Sneaky</button>
+          <button data-cue="gates" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Twin Gates</button>
+          <button data-cue="tendencies" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Hotspots</button>
+          <button data-cue="extras" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Blackouts &amp; Supps</button>
+        </div>
+        <span id="jumpHint" class="text-xs text-[var(--muted-foreground)] inline-flex items-center gap-1"></span>
+      </div>
+      <div id="cueDeck" class="grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs"></div>
+    </section>
+
+    <!-- MAIN SPLIT: ZOOMABLE MAP (Left) + WARD VALUE INSPECTOR & TABLE (Right) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+      <!-- Left: Calibrated Interactive Map -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5 min-w-0">
+
+        <!-- Map Mode + Ward Type + Toggles -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="mapViewModeBar" class="flex items-center gap-1">
+            <button data-mapmode="live" id="btnMapLive" class="px-2.5 py-1 rounded-md border font-medium pill-active">Live Replay</button>
+            <button data-mapmode="static" class="px-2.5 py-1 rounded-md border font-medium pill-idle">All Wards Overlay</button>
+          </div>
+          <div id="wardTypeBar" class="flex items-center gap-1">
+            <button data-wtype="all" class="px-2.5 py-1 rounded-md border font-medium pill-active">Both</button>
+            <button data-wtype="observer" id="btnTypeObs" class="px-2.5 py-1 rounded-md border font-medium pill-idle inline-flex items-center gap-1"></button>
+            <button data-wtype="sentry" id="btnTypeSen" class="px-2.5 py-1 rounded-md border font-medium pill-idle inline-flex items-center gap-1"></button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 text-[var(--muted-foreground)]">
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input id="chkVision" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Radii</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input id="chkChains" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Sight Chains</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input id="chkCreeps" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Creeps</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input id="chkLandmarks" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Gates</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Replay Playback Bar + Fog of War -->
+        <div id="playbackBar" class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="btnPlay" class="px-3 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Play</button>
+              <button id="btnBack5" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
+              <button id="btnFwd5" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
+              <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-1.5 py-1 font-mono">
+                <option value="1">1&times;</option>
+                <option value="2" selected>2&times;</option>
+                <option value="4">4&times;</option>
+                <option value="8">8&times;</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="replayLoadingBadge" class="hidden px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[11px]">Loading replay…</span>
+              <label class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                <span>Trail</span>
+                <input id="trailSlider" type="range" min="5" max="15" step="1" value="10" class="w-16 accent-[var(--primary)]" />
+                <span id="trailVal" class="font-mono text-[var(--foreground)] w-7">10s</span>
+              </label>
+              <span id="dayNightBadge" class="font-mono text-xs px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)]" title="Day/Night cycle for approximate Fog of War vision radii">☀ Day</span>
+              <span id="liveClock" class="font-mono text-sm font-semibold tabular-nums text-[var(--primary)]">0:00</span>
+            </div>
+          </div>
+
+          <!-- Fog of War Selector: Both, Rad, Dire, Off -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--card-border)]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[var(--muted-foreground)] font-medium">Fog of War:</span>
+              <span class="px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-400 font-mono text-[11px] cursor-help" title="Approximate Fog of War — replays do not store a fog grid, so vision is estimated from unit radii (no trees/high-ground occlusion).">Approx &#9432;</span>
+              <div id="fogBtns" class="flex items-center gap-1">
+                <button data-fog="both" class="px-2 py-0.5 rounded border pill-active">Both</button>
+                <button data-fog="2" class="px-2 py-0.5 rounded border pill-idle">Rad</button>
+                <button data-fog="3" class="px-2 py-0.5 rounded border pill-idle">Dire</button>
+                <button data-fog="off" class="px-2 py-0.5 rounded border pill-idle">Off</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <input id="timeSlider" type="range" min="-90" max="2400" step="1" value="0" class="w-full accent-[var(--primary)]" />
+            <canvas id="timelineStrip" class="w-full h-3.5 rounded"></canvas>
+          </div>
+        </div>
+
+        <!-- Phase Filter + Hotspot / All Dots Controls (Static Overlay Mode) -->
+        <div id="phaseFilterBar" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="phaseBtns" class="flex flex-wrap items-center gap-1">
+            <button data-phase="all" class="px-2 py-0.5 rounded border pill-active">All Phases</button>
+            <button data-phase="opening" class="px-2 py-0.5 rounded border pill-idle">&le;0:00</button>
+            <button data-phase="laning" class="px-2 py-0.5 rounded border pill-idle">0&ndash;10m</button>
+            <button data-phase="mid" class="px-2 py-0.5 rounded border pill-idle">10&ndash;25m</button>
+            <button data-phase="late" class="px-2 py-0.5 rounded border pill-idle">25m+</button>
+          </div>
+          <div class="flex items-center gap-3 text-[var(--muted-foreground)]">
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input id="chkClusters" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>Hotspots</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input id="chkAllDots" type="checkbox" class="accent-[var(--primary)]" />
+              <span>All dots</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Compact Visual Legend -->
+        <div id="legendRow" class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]"></div>
+
+        <!-- Calibrated Square Map Canvas (Zoomable & Pannable) -->
+        <div id="mapWrap" class="relative w-full aspect-square rounded-lg overflow-hidden border border-[var(--border)] select-none bg-[#0b1120]">
+          <canvas id="mapCanvas" class="w-full h-full cursor-crosshair"></canvas>
+          <div class="absolute top-2 right-2 z-10 flex items-center gap-1 text-xs font-mono">
+            <button id="btnZoomOut" class="w-7 h-7 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)] font-bold" title="Zoom out">&minus;</button>
+            <button id="btnZoomReset" class="px-2 h-7 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)]" title="Reset zoom (or double-click map)">1.0&times;</button>
+            <button id="btnZoomIn" class="w-7 h-7 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)] font-bold" title="Zoom in (or scroll wheel)">+</button>
+          </div>
+          <div id="hoverTip" class="pointer-events-none hidden absolute z-20 p-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs shadow-lg min-w-[210px] max-w-[270px]"></div>
+        </div>
+      </div>
+
+      <!-- Right: Visual Ward Value Inspector + Compact Team Bars + Scannable List -->
+      <div class="lg:col-span-5 space-y-3 min-w-0">
+
+        <!-- Ward Value Inspector -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="dossierHeading" class="font-semibold text-sm">Ward Value</h2>
+            <button id="btnJumpWard" class="hidden px-2.5 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium inline-flex items-center gap-1"></button>
+          </div>
+          <div id="dossierBody" class="text-[var(--muted-foreground)]">
+            Loading DreamLeague S30 warding data…
+          </div>
+        </div>
+
+        <!-- Team Visual Comparison Strip -->
+        <div id="teamStatsBox" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs"></div>
+
+        <!-- Scannable Ward List -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="flex items-center justify-between px-3 py-2 border-b border-[var(--border)] text-xs">
+            <span id="listTitle" class="font-semibold">Wards</span>
+            <input id="searchBox" type="text" placeholder="Search hero / player..." class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-0.5 text-xs w-40 focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+          <div class="max-h-[380px] overflow-y-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead class="sticky top-0 bg-[var(--card)] border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
+                <tr>
+                  <th class="py-1.5 px-2">Ward</th>
+                  <th class="py-1.5 px-2">Placer</th>
+                  <th class="py-1.5 px-2">Lifespan</th>
+                  <th class="py-1.5 px-2 text-right">Shown</th>
+                  <th class="py-1.5 px-2 text-right">Tags</th>
+                </tr>
+              </thead>
+              <tbody id="wardTableBody" class="divide-y divide-[var(--card-border)]"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+<script>
+const MAP_XMIN = 7487, MAP_XMAX = 25809;
+const MAP_YMIN = 7693, MAP_YMAX = 26015;
+const WORLD_SPAN = MAP_XMAX - MAP_XMIN;
+
+// Crisp minimal inline SVG icon library
+const ICO = {
+  eye: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  clock: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  sword: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></svg>`,
+  // Crisp slashed-eye icon for dewards ("vision killed")
+  skull: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.6 3.7"/><path d="M6.6 6.6A17.8 17.8 0 0 0 2 12s3.5 8 10 8a10 10 0 0 0 5.4-1.6"/><path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
+  gate: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5"/></svg>`,
+  smoke: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 17h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.8 6.5 4 4 0 0 0 6.5 17Z"/></svg>`,
+  stealth: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c4 4 7 6.5 7 11a7 7 0 0 1-14 0c0-4.5 3-7 7-11Z"/><path d="M12 11v6"/></svg>`,
+  axe: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 4-9.5 9.5a2.1 2.1 0 0 0 3 3L17 7"/><path d="M15 3c3 1 5 3 6 6l-5 5-6-6Z"/></svg>`,
+  cliff: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 20 7-13 4 7 3-5 4 11H3Z"/></svg>`,
+  target: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>`,
+  alert: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>`,
+  play: `<svg class="ico-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8V4z"/></svg>`,
+  users: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 5 1.8 5 5"/></svg>`,
+};
+
+// Runtime Data & Caches
+let INDEX = null;
+let WARD_ICONS = {};
+let HERO_MINIMAP = {};
+let HERO_PORTRAITS = {};
+const heroImgCache = {};
+const shortByDisplay = {};
+const fullMatchPromises = new Map();
+const matchById = new Map();
+let teamList = []; // [{ slug, name, tag, count }]
+
+const mapImg = new Image();
+let mapLoaded = false;
+mapImg.onload = () => { mapLoaded = true; drawMap(); };
+mapImg.src = "./assets/map_742.webp";
+
+const wardImg = { observer: new Image(), sentry: new Image() };
+wardImg.observer.onload = () => drawMap();
+wardImg.sentry.onload = () => drawMap();
+
+const state = {
+  teamSlug: "all",       // "all" or canonical team slug
+  scope: "all",          // "all" (within teamSlug) or String(match_id)
+  focusTeam: "all",      // "all" or canonical team name (sub-filter inside scope)
+  activeCue: "mvp",
+  mapMode: "live",       // "live" | "static"
+  wardType: "all",       // "all" (Both) | "observer" | "sentry"
+  phase: "all",
+  search: "",
+  showVision: true,
+  showChains: true,
+  showCreeps: true,
+  showLandmarks: true,
+  showClusters: true,
+  showAllDots: false,
+  fogMode: "both",       // "both" | "2" | "3" | "off"
+  trailSec: 10,
+  liveTime: 0,
+  playing: false,
+  speed: 2,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  selectedWardKey: null,
+  selectedCluster: null,
+  hoverWardKey: null,
+  lastFrameMs: 0,
+};
+
+function esc(s) { return DL30.esc(s); }
+function isDaytime(tSec) { return tSec < 0 ? true : (Math.floor(tSec) % 600) < 300; }
+function wardKey(w) { return `${w._matchId}:${w.idx}`; }
+function getMatchById(id) { return matchById.get(String(id)) || null; }
+
+function teamFilteredMatches() {
+  if (!INDEX) return [];
+  if (state.teamSlug === "all") return INDEX.matches;
+  return INDEX.matches.filter(m => m._rSlug === state.teamSlug || m._dSlug === state.teamSlug);
+}
+
+function activeMatches() {
+  if (!INDEX) return [];
+  if (state.scope === "all") return teamFilteredMatches();
+  const m = getMatchById(state.scope);
+  return m ? [m] : [];
+}
+
+function fmtSec(sec) {
+  if (sec == null) return "—";
+  const sign = sec < 0 ? "-" : "";
+  const s = Math.abs(Math.round(sec));
+  return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function fmtDateShort(unix) {
+  if (!unix) return "";
+  const d = new Date(unix * 1000);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+function worldToNorm(x, y) {
+  return [(x - MAP_XMIN) / WORLD_SPAN, 1.0 - (y - MAP_YMIN) / WORLD_SPAN];
+}
+function isDeep(w) { return w.map_side === "enemy_half" && (w.depth ?? 0) >= 0.56; }
+function isSneakyTech(w) {
+  if (w.type !== "observer") return false;
+  if (w.tree_cut != null) return true;
+  return w.elevation !== "cliff" && w.map_side === "enemy_half" && w.placer_visible === "hidden" && (w.life_s ?? 0) >= 240;
+}
+function phaseOf(sec) {
+  if (sec == null) return "all";
+  if (sec <= 0) return "opening";
+  if (sec < 600) return "laning";
+  if (sec < 1500) return "mid";
+  return "late";
+}
+function phaseLabel(p) {
+  return { opening: "≤0m", laning: "0–10m", mid: "10–25m", late: "25m+" }[p] || p;
+}
+
+function getHeroIconSrc(shortName, displayName = "") {
+  return HERO_MINIMAP[shortName] || HERO_PORTRAITS[displayName] || "";
+}
+function getHeroCanvasImg(shortName, displayName = "") {
+  const key = shortName || displayName;
+  if (!key) return null;
+  if (!heroImgCache[key]) {
+    const src = getHeroIconSrc(shortName, displayName);
+    if (!src) return null;
+    const im = new Image();
+    im.onload = () => drawMap();
+    im.src = src;
+    heroImgCache[key] = im;
+  }
+  return heroImgCache[key];
+}
+
+function heroAvatarHtml(shortName, team = 0, cls = "hero-ico", displayName = "") {
+  const src = getHeroIconSrc(shortName, displayName);
+  const border = team === 2 ? "#34d399" : (team === 3 ? "#f87171" : "var(--border)");
+  if (src) {
+    return `<img src="${src}" class="${cls}" style="border:1.5px solid ${border}" alt="${esc(displayName || shortName)}" title="${esc(displayName || shortName)}" />`;
+  }
+  return `<span class="${cls} inline-flex items-center justify-center font-mono text-[10px] bg-[var(--secondary)]" style="border:1.5px solid ${border}">${esc((shortName || displayName || "?").slice(0, 2).toUpperCase())}</span>`;
+}
+function wardAvatarHtml(type, team = 0) {
+  const src = type === "observer" ? WARD_ICONS.ward_observer : WARD_ICONS.ward_sentry;
+  const border = team === 2 ? "#34d399" : (team === 3 ? "#f87171" : (type === "observer" ? "#fbbf24" : "#38bdf8"));
+  if (src) return `<img src="${src}" class="ward-ico" style="border:1.5px solid ${border}" alt="${type}" />`;
+  return `<span class="ward-ico inline-block" style="background:${type === "observer" ? "#fbbf24" : "#38bdf8"};border:1.5px solid ${border}"></span>`;
+}
+
+function lifeBarColor(w) {
+  if (w.outcome === "killed" && (w.life_s ?? 999) <= 45) return "#ef4444";
+  const maxL = w.type === "observer" ? 360 : 420;
+  const pct = (w.life_s || 0) / maxL;
+  if (pct >= 0.75) return "#22c55e";
+  if (pct >= 0.35) return "#f59e0b";
+  return "#f87171";
+}
+function lifeBarHtml(w, compact = false) {
+  const maxL = w.type === "observer" ? 360 : 420;
+  const pct = Math.max(4, Math.min(100, Math.round(100 * (w.life_s || 0) / maxL)));
+  const col = lifeBarColor(w);
+  const endTag = w.outcome === "killed"
+    ? `<span style="color:#f87171" title="Dewarded">${ICO.skull}</span>`
+    : `<span style="color:#22c55e" title="Full duration">✓</span>`;
+  return `
+    <div class="flex items-center gap-1.5 ${compact ? "w-24" : "w-full"}">
+      <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background:color-mix(in srgb, var(--border) 65%, transparent)">
+        <div class="h-full rounded-full" style="width:${pct}%;background:${col}"></div>
+      </div>
+      <span class="font-mono text-[11px] tabular-nums shrink-0">${Math.round(w.life_s || 0)}s</span>
+      ${endTag}
+    </div>
+  `;
+}
+
+function tagChipsHtml(w, maxTags = 3) {
+  const chips = [];
+  if ((w.led_kills || []).length) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#fbbf24" title="Spotted enemy before kill">${ICO.sword}${w.led_kills.length}</span>`);
+  if (w.tree_cut) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#a3e635" title="Tree cut within ≤600u & ±4s">${ICO.axe}${w.tree_cut.item === "quelling_blade" ? "QB" : "Tango"}</span>`);
+  if (w.near_gate) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#c084fc" title="Twin Gate">${ICO.gate}${w.near_gate === "top_gate" ? "Top" : "Bot"}</span>`);
+  if (w.smoked) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#c084fc" title="Smoked">${ICO.smoke}</span>`);
+  if (w.elevation === "cliff") chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" title="Ward cliff">${ICO.cliff}</span>`);
+  else if (isSneakyTech(w)) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#34d399" title="Sneaky non-cliff">${ICO.stealth}</span>`);
+  if (w.placer_visible === "visible") chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#f87171" title="Placer was seen by enemy">${ICO.alert}Seen</span>`);
+  return chips.slice(0, maxTags).join("");
+}
+
+function computeHotspots(wards) {
+  const obs = wards.filter(w => w.type === "observer" && w.x != null);
+  const groups = new Map();
+  for (const w of obs) {
+    const gk = `${w.team_name}|${w._sideLetter}|${phaseOf(w.placed_s)}`;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk).push(w);
+  }
+  const clusters = [];
+  for (const [gk, list] of groups.entries()) {
+    const [teamName, sideLetter, ph] = gk.split("|");
+    const used = new Set();
+    for (let i = 0; i < list.length; i++) {
+      if (used.has(i)) continue;
+      const seed = list[i];
+      const members = [seed];
+      used.add(i);
+      for (let j = i + 1; j < list.length; j++) {
+        if (used.has(j)) continue;
+        if (Math.hypot(list[j].x - seed.x, list[j].y - seed.y) <= 950) {
+          members.push(list[j]);
+          used.add(j);
+        }
+      }
+      if (members.length >= 2) {
+        const cx = members.reduce((a, m) => a + m.x, 0) / members.length;
+        const cy = members.reduce((a, m) => a + m.y, 0) / members.length;
+        const avgLife = Math.round(members.reduce((a, m) => a + (m.life_s || 0), 0) / members.length);
+        const dewardPct = Math.round(100 * members.filter(m => m.outcome === "killed").length / members.length);
+        const avgSpot = Math.round(members.reduce((a, m) => a + (m.spotted_s || 0), 0) / members.length);
+        const distinctGames = new Set(members.map(m => m._matchId)).size;
+        clusters.push({
+          id: `${gk}:${clusters.length}`,
+          teamName, sideLetter, phase: ph,
+          x: cx, y: cy, count: members.length, distinctGames,
+          avgLife, dewardPct, avgSpot,
+          nearGate: members.find(m => m.near_gate)?.near_gate || null,
+          members,
+        });
+      }
+    }
+  }
+  clusters.sort((a, b) => b.count - a.count || b.distinctGames - a.distinctGames || b.avgSpot - a.avgSpot);
+  return clusters;
+}
+
+function scopeWards() {
+  const out = [];
+  for (const m of activeMatches()) {
+    for (const w of m.wards) {
+      if (state.focusTeam !== "all" && w.team_name !== state.focusTeam) continue;
+      out.push(w);
+    }
+  }
+  return out;
+}
+
+function filteredMapWards() {
+  const base = scopeWards();
+  const q = state.search.trim().toLowerCase();
+  return base.filter(w => {
+    if (w.x == null || w.y == null) return false;
+    if (state.wardType !== "all" && w.type !== state.wardType) return false;
+    if (q) {
+      const hay = `${w.player_name} ${w.placer} ${w.team_name} ${w.elevation} ${w.near_gate || ""} ${w.outcome}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (state.mapMode === "live" && state.scope !== "all") {
+      const t = state.liveTime;
+      const dwDur = Math.max(3.6, 3.6 * state.speed);
+      const active = w.placed_s <= t && t < w.end_s;
+      const justKilled = w.outcome === "killed" && t >= w.end_s && t <= w.end_s + dwDur;
+      return active || justKilled;
+    } else {
+      if (state.phase !== "all" && phaseOf(w.placed_s) !== state.phase) return false;
+      if (state.selectedCluster) {
+        return state.selectedCluster.members.some(mw => wardKey(mw) === wardKey(w));
+      }
+      return true;
+    }
+  });
+}
+
+// On-Demand Full Match Loader (trajectories, lane creeps, towers, kills, spot_pings)
+async function ensureFullMatch(matchId) {
+  const idStr = String(matchId);
+  const m = getMatchById(idStr);
+  if (!m) return null;
+  if (m._fullLoaded) return m;
+  if (fullMatchPromises.has(idStr)) return fullMatchPromises.get(idStr);
+
+  const badge = document.getElementById("replayLoadingBadge");
+  if (badge) badge.classList.remove("hidden");
+
+  const prom = fetch(`./wards/${idStr}.json`)
+    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .then(full => {
+      m.trajectories = full.trajectories || {};
+      m.traj_meta = full.traj_meta || null;
+      m.lane_waves = full.lane_waves || [];
+      m.lane_waves_meta = full.lane_waves_meta || null;
+      m.towers = full.towers || [];
+      m.kills = full.kills || [];
+      m.landmarks = full.landmarks || m.landmarks;
+      // Attach spot_pings back onto each indexed ward
+      const pingsByIdx = new Map((full.wards || []).map(w => [w.idx, w.spot_pings || []]));
+      for (const w of m.wards) w.spot_pings = pingsByIdx.get(w.idx) || [];
+      m._fullLoaded = true;
+      return m;
+    })
+    .catch(err => {
+      console.error("Failed to load full replay", idStr, err);
+      return m;
+    })
+    .finally(() => {
+      fullMatchPromises.delete(idStr);
+      if (badge) badge.classList.add("hidden");
+      if (state.scope === idStr) drawMap();
+    });
+
+  fullMatchPromises.set(idStr, prom);
+  return prom;
+}
+
+async function jumpToWardReplay(w, customTime = null, autoPlay = true) {
+  state.scope = String(w._matchId);
+  state.mapMode = "live";
+  state.selectedCluster = null;
+  state.selectedWardKey = wardKey(w);
+  const m = getMatchById(w._matchId);
+  const dur = m?.meta?.duration || 2400;
+  const slider = document.getElementById("timeSlider");
+  slider.max = Math.ceil(dur / 10) * 10;
+
+  const targetT = customTime != null ? customTime : Math.max(-85, (w.placed_s ?? 0) - 5);
+  state.liveTime = targetT;
+  slider.value = String(targetT);
+  document.getElementById("liveClock").textContent = fmtSec(targetT);
+
+  if (state.wardType !== "all" && state.wardType !== w.type) {
+    state.wardType = "all";
+    syncWardTypePills();
+  }
+  syncSelectors();
+  syncMapModePills();
+  syncUrl();
+  updateAll();
+
+  await ensureFullMatch(w._matchId);
+  if (autoPlay && state.scope === String(w._matchId)) startPlayback();
+  else drawMap();
+}
+
+async function jumpToGameTime(matchId, startSec) {
+  state.scope = String(matchId);
+  state.mapMode = "live";
+  state.selectedCluster = null;
+  const m = getMatchById(matchId);
+  const dur = m?.meta?.duration || 2400;
+  const slider = document.getElementById("timeSlider");
+  slider.max = Math.ceil(dur / 10) * 10;
+  state.liveTime = startSec;
+  slider.value = String(startSec);
+  document.getElementById("liveClock").textContent = fmtSec(startSec);
+  syncSelectors();
+  syncMapModePills();
+  syncUrl();
+  updateAll();
+  await ensureFullMatch(matchId);
+  if (state.scope === String(matchId)) startPlayback();
+}
+
+// Compact 2-Line Coach Cue Card
+function renderVisualCard(w, badgeHtml) {
+  const sel = state.selectedWardKey === wardKey(w) ? "cue-selected" : "";
+  const col = w.team === 2 ? "#34d399" : "#f87171";
+  const maxL = w.type === "observer" ? 360 : 420;
+  const pct = Math.max(5, Math.min(100, Math.round(100 * (w.life_s || 0) / maxL)));
+  const barCol = lifeBarColor(w);
+  const endIco = w.outcome === "killed" ? `<span style="color:#f87171">${ICO.skull}</span>` : `<span style="color:#22c55e">✓</span>`;
+  return `
+    <div class="cue-card cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 space-y-1 ${sel}" data-jump-ward="${wardKey(w)}" title="${esc(w.player_name)} (${esc(w.team_name)}) — ${esc(w._shortMatch)} @ ${w.placed_str}">
+      <div class="flex items-center justify-between gap-1">
+        <div class="flex items-center gap-1 min-w-0">
+          ${wardAvatarHtml(w.type, w.team)}
+          ${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}
+          <span class="font-semibold truncate" style="color:${col}">${esc(w.player_name)}</span>
+          <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${w.placed_str}</span>
+        </div>
+        <div class="shrink-0">${badgeHtml}</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1 flex-1 min-w-0">
+          <div class="flex-1 h-1 rounded-full overflow-hidden" style="background:color-mix(in srgb, var(--border) 65%, transparent)">
+            <div class="h-full rounded-full" style="width:${pct}%;background:${barCol}"></div>
+          </div>
+          <span class="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)] shrink-0">${Math.round(w.life_s || 0)}s</span>
+          ${endIco}
+        </div>
+        <span class="inline-flex items-center gap-0.5 text-[11px] shrink-0">${tagChipsHtml(w, 2)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderCueDeck() {
+  const deck = document.getElementById("cueDeck");
+  const wards = scopeWards();
+  const obs = wards.filter(w => w.type === "observer");
+
+  const mvpList = [...obs]
+    .sort((a, b) => (b.spotted_s + (b.led_kills?.length || 0) * 45) - (a.spotted_s + (a.led_kills?.length || 0) * 45))
+    .slice(0, 8);
+  const killList = obs.filter(w => (w.led_kills || []).length > 0)
+    .sort((a, b) => b.led_kills.length - a.led_kills.length || b.spotted_s - a.spotted_s);
+  const fastDewards = obs.filter(w => w.outcome === "killed" && (w.life_s ?? 999) <= 45)
+    .sort((a, b) => (a.life_s ?? 999) - (b.life_s ?? 999));
+  const sneakyList = obs.filter(w => isSneakyTech(w))
+    .sort((a, b) => (b.tree_cut ? 1 : 0) - (a.tree_cut ? 1 : 0) || b.spotted_s - a.spotted_s);
+  const gateList = wards.filter(w => w.near_gate)
+    .sort((a, b) => (b.spotted_s || 0) - (a.spotted_s || 0));
+  const hotspots = computeHotspots(wards);
+
+  const tabCounts = {
+    mvp: mvpList.length,
+    kills: killList.length,
+    dewards: fastDewards.length,
+    sneaky: sneakyList.length,
+    gates: gateList.filter(w => w.type === "observer").length,
+    tendencies: hotspots.length,
+  };
+  document.querySelectorAll("#cueTabBar button[data-cue]").forEach(btn => {
+    const k = btn.dataset.cue;
+    const base = btn.dataset.baseLabel || btn.textContent.replace(/\s*\(\d+\)$/, "");
+    btn.dataset.baseLabel = base;
+    btn.textContent = tabCounts[k] != null ? `${base} (${tabCounts[k]})` : base;
+  });
+
+  if (state.activeCue === "mvp") {
+    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
+    deck.innerHTML = mvpList.length ? mvpList.map(w => renderVisualCard(
+      w,
+      `<span class="font-mono font-semibold inline-flex items-center gap-1" style="color:#fbbf24">${ICO.eye}${w.spotted_s}s</span>`
+    )).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No observer wards in current filter.</div>`;
+  }
+  else if (state.activeCue === "kills") {
+    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
+    deck.innerHTML = killList.length ? killList.slice(0, 8).map(w => {
+      const k = w.led_kills[0];
+      return renderVisualCard(
+        w,
+        `<span class="font-mono font-semibold inline-flex items-center gap-1" style="color:#fbbf24">${ICO.sword}${heroAvatarHtml(shortByDisplay[k.victim] || "", w.team === 2 ? 3 : 2, "hero-ico-sm", k.victim)}</span>`
+      );
+    }).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No kill-leading observer wards in view.</div>`;
+  }
+  else if (state.activeCue === "dewards") {
+    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
+    deck.innerHTML = fastDewards.length ? fastDewards.slice(0, 8).map(w => renderVisualCard(
+      w,
+      `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#f87171">${ICO.skull}${Math.round(w.life_s || 0)}s</span>`
+    )).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No instant dewards (&le;45s) in view.</div>`;
+  }
+  else if (state.activeCue === "sneaky") {
+    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
+    deck.innerHTML = sneakyList.length ? sneakyList.slice(0, 8).map(w => {
+      const b = w.tree_cut
+        ? `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#a3e635">${ICO.axe}${w.tree_cut.item === "quelling_blade" ? "QB" : "Tango"}</span>`
+        : `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#34d399">${ICO.stealth}${w.spotted_s}s</span>`;
+      return renderVisualCard(w, b);
+    }).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No tree-cut or sneaky wards in view.</div>`;
+  }
+  else if (state.activeCue === "gates") {
+    const topObs = gateList.filter(w => w.near_gate === "top_gate" && w.type === "observer");
+    const botObs = gateList.filter(w => w.near_gate === "bottom_gate" && w.type === "observer");
+    const topSen = gateList.filter(w => w.near_gate === "top_gate" && w.type === "sentry");
+    const botSen = gateList.filter(w => w.near_gate === "bottom_gate" && w.type === "sentry");
+    const bar = `
+      <div class="col-span-full flex flex-wrap items-center gap-4 px-2 py-1 rounded border border-[var(--card-border)] bg-[var(--background)] font-mono">
+        <span class="inline-flex items-center gap-1"><span style="color:#c084fc">${ICO.gate}</span><strong>Top:</strong> ${wardAvatarHtml("observer")}${topObs.length} (${topObs.filter(w => w.outcome === "killed").length}${ICO.skull}) ${wardAvatarHtml("sentry")}${topSen.length}</span>
+        <span class="inline-flex items-center gap-1"><span style="color:#c084fc">${ICO.gate}</span><strong>Bot:</strong> ${wardAvatarHtml("observer")}${botObs.length} (${botObs.filter(w => w.outcome === "killed").length}${ICO.skull}) ${wardAvatarHtml("sentry")}${botSen.length}</span>
+      </div>
+    `;
+    const gateObs = gateList.filter(w => w.type === "observer").slice(0, 8);
+    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
+    deck.innerHTML = bar + gateObs.map(w => renderVisualCard(
+      w,
+      `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#fbbf24">${ICO.eye}${w.spotted_s}s</span>`
+    )).join("");
+  }
+  else if (state.activeCue === "tendencies") {
+    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
+    deck.innerHTML = hotspots.length ? hotspots.slice(0, 8).map(c => {
+      const col = c.sideLetter === "R" ? "#34d399" : "#f87171";
+      const sel = state.selectedCluster?.id === c.id ? "cue-selected" : "";
+      return `
+        <div class="cue-card cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 space-y-1 ${sel}" data-cluster-id="${esc(c.id)}">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-semibold truncate" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
+            <span class="font-mono font-semibold shrink-0" style="color:#fbbf24">&times;${c.count} · ${phaseLabel(c.phase)}</span>
+          </div>
+          <div class="flex items-center justify-between font-mono text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-0.5">${ICO.clock}${c.avgLife}s</span>
+            <span class="inline-flex items-center gap-0.5" style="color:#fbbf24">${ICO.eye}${c.avgSpot}s</span>
+            <span class="inline-flex items-center gap-0.5" style="color:#f87171">${ICO.skull}${c.dewardPct}%</span>
+          </div>
+        </div>
+      `;
+    }).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">Select "All Games (Hotspots)" in the match selector for repeat tendencies.</div>`;
+
+    deck.querySelectorAll("[data-cluster-id]").forEach(el => {
+      el.addEventListener("click", () => {
+        const cid = el.dataset.clusterId;
+        const found = hotspots.find(h => h.id === cid) || null;
+        state.selectedCluster = (state.selectedCluster?.id === cid) ? null : found;
+        state.mapMode = "static";
+        state.wardType = "observer";
+        syncMapModePills();
+        syncWardTypePills();
+        renderClusterDossier(state.selectedCluster);
+        updateAll();
+      });
+    });
+    return;
+  }
+  else if (state.activeCue === "extras") {
+    const blackouts = [];
+    for (const m of activeMatches()) {
+      for (const b of (m.blackouts || [])) {
+        if (state.focusTeam !== "all" && b.team_name !== state.focusTeam) continue;
+        blackouts.push({ ...b, match_id: m.match_id, shortMatch: m._shortMatch });
+      }
+    }
+    const byPlayer = new Map();
+    for (const w of wards) {
+      if (!w.player_name) continue;
+      const pk = `${w.team_name}|${w.player_name}`;
+      if (!byPlayer.has(pk)) {
+        byPlayer.set(pk, { team: w.team_name, name: w.player_name, obs: 0, sen: 0, lifeSum: 0, spotSum: 0, deep: 0, gate: 0, dewards: 0 });
+      }
+      const r = byPlayer.get(pk);
+      if (w.type === "observer") {
+        r.obs++; r.lifeSum += (w.life_s || 0); r.spotSum += (w.spotted_s || 0);
+        if (isDeep(w)) r.deep++;
+      } else r.sen++;
+      if (w.near_gate) r.gate++;
+    }
+    for (const m of activeMatches()) {
+      const nameByNpc = new Map(m.players.map(p => [p.hero_npc, p.player_name]));
+      const teamByNpc = new Map(m.players.map(p => [p.hero_npc, p.team === 2 ? m._rName : m._dName]));
+      for (const w of m.wards) {
+        if (w.outcome === "killed" && w.type === "observer" && w.killer_npc) {
+          const rec = byPlayer.get(`${teamByNpc.get(w.killer_npc)}|${nameByNpc.get(w.killer_npc)}`);
+          if (rec) rec.dewards++;
+        }
+      }
+    }
+    const supRows = [...byPlayer.values()].filter(r => r.obs >= 2 || r.sen >= 4).sort((a, b) => (b.obs + b.sen) - (a.obs + a.sen)).slice(0, 12);
+    deck.className = "grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs";
+    deck.innerHTML = `
+      <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1.5">
+        <div class="font-semibold inline-flex items-center gap-1.5">${ICO.alert}Deep-Vision Blackouts (&ge;90s)</div>
+        ${blackouts.length ? blackouts.slice(0, 10).map(b => `
+          <div class="flex items-center justify-between gap-2 py-1 border-b border-[var(--card-border)] last:border-0 cursor-pointer hover:text-[var(--primary)]" data-jump-blackout="${b.match_id}:${b.start_s}">
+            <span><span class="font-mono text-[var(--muted-foreground)] mr-1">${esc(b.shortMatch)}</span><strong>${esc(b.team_name)}</strong></span>
+            <span class="font-mono tabular-nums">${b.start_str}&ndash;${b.end_str} (${Math.round(b.duration_s / 60)}m ${b.duration_s % 60}s)</span>
+          </div>
+        `).join("") : `<div class="text-[var(--muted-foreground)]">None in view.</div>`}
+      </div>
+      <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 overflow-x-auto space-y-1.5">
+        <div class="font-semibold inline-flex items-center gap-1.5">${ICO.users}Support Fingerprints</div>
+        <table class="w-full text-xs border-collapse">
+          <thead class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
+            <tr><th class="py-1 pr-2">Player</th><th class="py-1 px-1 text-right">Obs/Sen</th><th class="py-1 px-1 text-right">${ICO.clock}Avg</th><th class="py-1 px-1 text-right">${ICO.eye}Tot</th><th class="py-1 px-1 text-right">Deep</th><th class="py-1 pl-1 text-right">${ICO.skull}Dw</th></tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--card-border)]">
+            ${supRows.map(r => `
+              <tr>
+                <td class="py-1 pr-2"><strong>${esc(r.name)}</strong> <span class="text-[var(--muted-foreground)]">(${esc(r.team)})</span></td>
+                <td class="py-1 px-1 text-right font-mono">${r.obs}/${r.sen}</td>
+                <td class="py-1 px-1 text-right font-mono">${r.obs ? Math.round(r.lifeSum / r.obs) + "s" : "—"}</td>
+                <td class="py-1 px-1 text-right font-mono" style="color:#fbbf24">${r.spotSum}s</td>
+                <td class="py-1 px-1 text-right font-mono">${r.deep}</td>
+                <td class="py-1 pl-1 text-right font-mono">${r.dewards}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+    deck.querySelectorAll("[data-jump-blackout]").forEach(el => {
+      el.addEventListener("click", () => {
+        const [mid, st] = el.dataset.jumpBlackout.split(":");
+        jumpToGameTime(mid, Number(st));
+      });
+    });
+    return;
+  }
+
+  deck.querySelectorAll("[data-jump-ward]").forEach(el => {
+    el.addEventListener("click", () => {
+      const w = scopeWards().find(x => wardKey(x) === el.dataset.jumpWard);
+      if (!w) return;
+      if (state.activeCue === "kills" && w.led_kills?.length) {
+        const k = w.led_kills[0];
+        const jumpT = (k.kill_s - w.placed_s) > 40 ? Math.max(w.placed_s - 2, k.kill_s - 15) : Math.max(-85, w.placed_s - 5);
+        jumpToWardReplay(w, jumpT);
+      } else {
+        jumpToWardReplay(w);
+      }
+    });
+  });
+}
+
+function renderClusterDossier(c) {
+  const heading = document.getElementById("dossierHeading");
+  const body = document.getElementById("dossierBody");
+  const btn = document.getElementById("btnJumpWard");
+  if (!c) return;
+  heading.innerHTML = `<span class="inline-flex items-center gap-1.5">${ICO.target}Hotspot: ${esc(c.teamName)} (${c.sideLetter})</span>`;
+  btn.classList.add("hidden");
+  body.innerHTML = `
+    <div class="space-y-2">
+      <div class="grid grid-cols-3 gap-2 font-mono text-center">
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Repeats</div><div class="text-sm font-semibold" style="color:#fbbf24">&times;${c.count} (${c.distinctGames}g)</div></div>
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Avg Life</div><div class="text-sm font-semibold">${c.avgLife}s</div></div>
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Avg Shown</div><div class="text-sm font-semibold" style="color:#fbbf24">${c.avgSpot}s</div></div>
+      </div>
+      <div class="space-y-1 max-h-40 overflow-y-auto">
+        ${c.members.map(w => `
+          <div class="flex items-center justify-between gap-2 py-1 px-2 rounded bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer" data-cluster-ward="${wardKey(w)}">
+            <span class="inline-flex items-center gap-1.5 truncate">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[var(--muted-foreground)]">${esc(w._shortMatch)} ${w.placed_str}</span> ${esc(w.player_name)}</span>
+            <span class="font-mono inline-flex items-center gap-2 shrink-0">${ICO.clock}${Math.round(w.life_s || 0)}s <span style="color:#fbbf24">${ICO.eye}${w.spotted_s}s</span> ${ICO.play}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+  body.querySelectorAll("[data-cluster-ward]").forEach(el => {
+    el.addEventListener("click", () => {
+      const w = c.members.find(x => wardKey(x) === el.dataset.clusterWard);
+      if (w) jumpToWardReplay(w);
+    });
+  });
+}
+
+function renderWardDossier(w) {
+  const heading = document.getElementById("dossierHeading");
+  const body = document.getElementById("dossierBody");
+  const btn = document.getElementById("btnJumpWard");
+  if (state.selectedCluster && !w) { renderClusterDossier(state.selectedCluster); return; }
+  heading.textContent = "Ward Value";
+  if (!w) {
+    btn.classList.add("hidden");
+    body.innerHTML = `<span class="text-[var(--muted-foreground)]">Click any cue card or ward icon on the map to inspect its lifespan, enemy time shown, and watch its placement.</span>`;
+    return;
+  }
+  btn.classList.remove("hidden");
+  btn.innerHTML = `${ICO.play}<span>Watch @ t&minus;5s</span>`;
+  btn.onclick = () => jumpToWardReplay(w);
+
+  const col = w.team === 2 ? "#34d399" : "#f87171";
+  const maxL = w.type === "observer" ? 360 : 420;
+  const pct = Math.round(100 * (w.life_s || 0) / maxL);
+  const spottedAvatars = (w.spotted_heroes || []).map(h => heroAvatarHtml(shortByDisplay[h] || "", w.team === 2 ? 3 : 2, "hero-ico", h)).join("");
+  const killCount = (w.led_kills || []).length;
+  const foundObs = (w.dewarded_obs_indices || []).length;
+
+  const killStrip = killCount
+    ? `<div class="pt-2 border-t border-[var(--card-border)] space-y-1">
+         ${w.led_kills.map(k => `
+           <div class="flex items-center justify-between font-mono">
+             <span class="inline-flex items-center gap-1.5">${ICO.sword}${heroAvatarHtml(shortByDisplay[k.victim] || "", w.team === 2 ? 3 : 2, "hero-ico-sm", k.victim)}<strong>${esc(k.victim)}</strong></span>
+             <span class="text-[var(--muted-foreground)]">@ ${k.kill_str} (${k.spot_to_kill_s}s after spot)</span>
+           </div>
+         `).join("")}
+       </div>`
+    : "";
+
+  const outcomeChip = w.outcome === "killed"
+    ? `<span class="inline-flex items-center gap-1" style="color:#f87171">${ICO.skull}Dewarded by ${w._killerShort ? heroAvatarHtml(w._killerShort, w.team === 2 ? 3 : 2, "hero-ico-sm", w.killer) : esc(w.killer || "enemy")} @ ${w.end_str}</span>`
+    : `<span class="inline-flex items-center gap-1" style="color:#22c55e">${ICO.clock}${w.outcome === "expired" ? "Full duration" : "Alive at end"} (${w.end_str})</span>`;
+
+  body.innerHTML = `
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          ${wardAvatarHtml(w.type, w.team)}
+          ${heroAvatarHtml(w._placerShort, w.team, "hero-ico", w.placer)}
+          <div class="min-w-0">
+            <div class="font-semibold truncate"><span style="color:${col}">${esc(w.player_name)}</span> <span class="text-[var(--muted-foreground)] font-normal">${esc(w.team_name)} (${w._sideLetter})</span></div>
+            <div class="font-mono text-[var(--muted-foreground)] truncate">${esc(w._shortMatch)} &middot; ${w.placed_str} &rarr; ${w.end_str}</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap justify-end gap-1 shrink-0">${tagChipsHtml(w, 4)}</div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1">
+          <div class="text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.clock}Lifespan</div>
+          <div class="font-mono text-sm font-semibold tabular-nums">${Math.round(w.life_s || 0)}s <span class="text-xs font-normal text-[var(--muted-foreground)]">(${pct}%)</span></div>
+          <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:color-mix(in srgb, var(--border) 65%, transparent)">
+            <div class="h-full rounded-full" style="width:${Math.min(100, pct)}%;background:${lifeBarColor(w)}"></div>
+          </div>
+        </div>
+
+        <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1">
+          <div class="text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.eye}${w.type === "observer" ? "Enemies Shown" : "Dewards"}</div>
+          <div class="font-mono text-sm font-semibold tabular-nums" style="color:#fbbf24">${w.type === "observer" ? `${w.spotted_s}s` : `${foundObs} obs`}</div>
+          <div class="text-[var(--muted-foreground)] font-mono">${w.type === "observer" ? `${w.spotted_count} hero(es)` : (w.near_gate ? "Gate sentry" : "Map sentry")}</div>
+        </div>
+
+        <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1">
+          <div class="text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.sword}Impact</div>
+          <div class="font-mono text-sm font-semibold tabular-nums">${w.type === "observer" ? `${killCount} kill${killCount === 1 ? "" : "s"}` : (w.revealed_to_enemy ? "Seen" : "Hidden")}</div>
+          <div class="text-[var(--muted-foreground)] font-mono">${esc(w.elevation)} &middot; ${Math.round((w.depth || 0) * 100)}%d</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)]">
+        <div class="flex items-center gap-1.5">
+          ${w.type === "observer" ? `<span class="text-[var(--muted-foreground)]">Saw:</span><div class="flex items-center gap-1">${spottedAvatars || "<span>None</span>"}</div>` : ""}
+        </div>
+        ${outcomeChip}
+      </div>
+      ${killStrip}
+    </div>
+  `;
+}
+
+function renderTeamStats() {
+  const wards = scopeWards();
+  const box = document.getElementById("teamStatsBox");
+  const m = state.scope !== "all" ? getMatchById(state.scope) : null;
+
+  let teamsToShow = [];
+  if (state.focusTeam !== "all") {
+    teamsToShow = [state.focusTeam];
+  } else if (m) {
+    teamsToShow = [m._rName, m._dName];
+  } else if (state.teamSlug !== "all") {
+    const rec = teamList.find(t => t.slug === state.teamSlug);
+    if (rec) teamsToShow = [rec.name];
+  } else {
+    // Top 2 teams by ward volume in current scope
+    const counts = new Map();
+    for (const w of wards) counts.set(w.team_name, (counts.get(w.team_name) || 0) + 1);
+    teamsToShow = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+  }
+
+  if (!teamsToShow.length) {
+    box.innerHTML = `<div class="text-[var(--muted-foreground)]">No team warding stats in view.</div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="grid grid-cols-${teamsToShow.length > 1 ? 2 : 1} gap-2">
+      ${teamsToShow.map((tn, idx) => {
+        const obs = wards.filter(w => w.team_name === tn && w.type === "observer");
+        const sen = wards.filter(w => w.team_name === tn && w.type === "sentry");
+        const avgLife = obs.length ? Math.round(obs.reduce((a, w) => a + (w.life_s || 0), 0) / obs.length) : 0;
+        const dw = obs.filter(w => w.outcome === "killed").length;
+        const spot = obs.reduce((a, w) => a + (w.spotted_s || 0), 0);
+        const kl = obs.reduce((a, w) => a + (w.led_kills?.length || 0), 0);
+        const sideLbl = m ? (tn === m._rName ? " (R)" : " (D)") : "";
+        const col = m ? (tn === m._rName ? "#34d399" : "#f87171") : (idx === 0 ? "#38bdf8" : "#f59e0b");
+        return `
+          <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1.5 font-mono tabular-nums">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-sans font-semibold text-xs inline-flex items-center gap-1.5 truncate" style="color:${col}">${DL30.teamLogo(tn, "", "w-5 h-5")}<span class="truncate">${esc(tn)}${sideLbl}</span></span>
+              <span class="inline-flex items-center gap-1.5 shrink-0">${wardAvatarHtml("observer")}${obs.length} ${wardAvatarHtml("sentry")}${sen.length}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1 text-xs">
+              <span class="inline-flex items-center gap-1">${ICO.clock}${avgLife}s</span>
+              <span class="inline-flex items-center justify-end gap-1" style="color:#fbbf24">${ICO.eye}${spot}s</span>
+              <span class="inline-flex items-center gap-1" style="color:#f87171">${ICO.skull}${dw} dw</span>
+              <span class="inline-flex items-center justify-end gap-1">${ICO.sword}${kl}k</span>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderWardList(list) {
+  const tbody = document.getElementById("wardTableBody");
+  document.getElementById("listTitle").textContent = `Wards (${list.length})`;
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="py-5 text-center text-[var(--muted-foreground)]">No wards match filter.</td></tr>`;
+    return;
+  }
+  const capped = list.slice(0, 250);
+  tbody.innerHTML = capped.map(w => {
+    const sel = state.selectedWardKey === wardKey(w) ? "row-selected" : "";
+    return `
+      <tr class="cursor-pointer hover:bg-[var(--secondary)] ${sel}" data-wkey="${wardKey(w)}">
+        <td class="py-1.5 px-2 font-mono tabular-nums whitespace-nowrap">
+          <span class="inline-flex items-center gap-1.5">${wardAvatarHtml(w.type, w.team)}<span>${w.placed_str}</span></span>
+        </td>
+        <td class="py-1.5 px-2 whitespace-nowrap">
+          <span class="inline-flex items-center gap-1.5">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span>${esc(w.player_name)}</span></span>
+        </td>
+        <td class="py-1.5 px-2">${lifeBarHtml(w, true)}</td>
+        <td class="py-1.5 px-2 text-right font-mono tabular-nums" style="color:#fbbf24">${w.type === "observer" ? `${w.spotted_s}s` : ((w.dewarded_obs_indices || []).length ? "✓" : "—")}</td>
+        <td class="py-1.5 px-2 text-right"><span class="inline-flex items-center justify-end gap-1">${tagChipsHtml(w, 2)}</span></td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("tr[data-wkey]").forEach(tr => {
+    tr.addEventListener("click", () => {
+      const w = capped.find(x => wardKey(x) === tr.dataset.wkey);
+      if (w) {
+        state.selectedWardKey = wardKey(w);
+        if (state.scope !== "all" && state.mapMode === "live") jumpToWardReplay(w);
+        else updateAll();
+      }
+    });
+    tr.addEventListener("mouseenter", () => { state.hoverWardKey = tr.dataset.wkey; drawMap(); });
+    tr.addEventListener("mouseleave", () => { state.hoverWardKey = null; drawMap(); });
+  });
+}
+
+// Hero Trajectory Interpolation (2s samples)
+function sampleHeroAt(match, pid, tSec) {
+  const tm = match?.traj_meta;
+  const arr = match?.trajectories?.[String(pid)];
+  if (!tm || !arr || arr.length < 3) return null;
+  const fIdx = (tSec - tm.start_s) / tm.step_s;
+  const maxIdx = tm.count - 1;
+  const i0 = Math.max(0, Math.min(maxIdx, Math.floor(fIdx)));
+  const i1 = Math.max(0, Math.min(maxIdx, Math.ceil(fIdx)));
+  const a = Math.max(0, Math.min(1, fIdx - i0));
+  const x0 = arr[i0 * 3], y0 = arr[i0 * 3 + 1], fl0 = arr[i0 * 3 + 2];
+  const x1 = arr[i1 * 3], y1 = arr[i1 * 3 + 1], fl1 = arr[i1 * 3 + 2];
+  const jump = Math.hypot(x1 - x0, y1 - y0) > 160;
+  const nx = jump ? (a < 0.5 ? x0 : x1) : (x0 + (x1 - x0) * a);
+  const ny = jump ? (a < 0.5 ? y0 : y1) : (y0 + (y1 - y0) * a);
+  const fl = a < 0.5 ? fl0 : fl1;
+  return { nx: nx / 1000, ny: ny / 1000, alive: Boolean(fl & 1), smoked: Boolean(fl & 2) };
+}
+
+function drawTimelineStrip() {
+  const strip = document.getElementById("timelineStrip");
+  if (!strip || state.scope === "all") return;
+  const m = getMatchById(state.scope);
+  if (!m) return;
+  const rect = strip.getBoundingClientRect();
+  const w = Math.max(200, Math.floor(rect.width)), h = 14;
+  const dpr = window.devicePixelRatio || 1;
+  if (strip.width !== w * dpr || strip.height !== h * dpr) { strip.width = w * dpr; strip.height = h * dpr; }
+  const sctx = strip.getContext("2d");
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sctx.clearRect(0, 0, w, h);
+
+  const minT = -90, maxT = Number(document.getElementById("timeSlider").max) || 2400;
+  const toX = t => ((t - minT) / (maxT - minT)) * w;
+  sctx.fillStyle = "rgba(148,163,184,0.18)";
+  sctx.fillRect(0, 4, w, 6);
+
+  for (const wd of m.wards) {
+    if (wd.type !== "observer" || wd.placed_s == null) continue;
+    if (state.focusTeam !== "all" && wd.team_name !== state.focusTeam) continue;
+    const x = toX(wd.placed_s);
+    sctx.fillStyle = wd.team === 2 ? "#34d399" : "#f87171";
+    sctx.fillRect(x - 1, 2, 2.2, 10);
+    if ((wd.led_kills || []).length) {
+      sctx.fillStyle = "#fbbf24";
+      sctx.fillRect(x - 1.5, 0, 3, 4);
+    }
+  }
+  const px = toX(state.liveTime);
+  sctx.fillStyle = "#ffffff";
+  sctx.fillRect(px - 1, 0, 2, h);
+}
+
+// Smooth 60fps lane-creep wave interpolation by stable wave_id across 2s snapshots
+function sampleLaneWavesAt(match, tSec) {
+  const wm = match?.lane_waves_meta;
+  const frames = match?.lane_waves;
+  if (!wm || !frames || !frames.length || tSec < wm.start_s) return { r: [], d: [] };
+  const fIdx = (tSec - wm.start_s) / wm.step_s;
+  const maxIdx = frames.length - 1;
+  const i0 = Math.max(0, Math.min(maxIdx, Math.floor(fIdx)));
+  const i1 = Math.max(0, Math.min(maxIdx, Math.ceil(fIdx)));
+  const a = Math.max(0, Math.min(1, fIdx - i0));
+  const fr0 = frames[i0], fr1 = frames[i1];
+
+  const interpTeam = (arr0, arr1) => {
+    if (!arr0 || !arr0.length) return [];
+    const map1 = new Map();
+    if (arr1) for (const item of arr1) map1.set(item[0], item);
+    const out = [];
+    for (const [wid, x0, y0, c0] of arr0) {
+      const m1 = (i0 !== i1) ? map1.get(wid) : null;
+      if (m1) {
+        const [, x1, y1, c1] = m1;
+        out.push({ nx: (x0 + (x1 - x0) * a) / 1000, ny: (y0 + (y1 - y0) * a) / 1000, cnt: Math.round(c0 + (c1 - c0) * a) });
+      } else if (i0 === i1) {
+        out.push({ nx: x0 / 1000, ny: y0 / 1000, cnt: c0 });
+      } else {
+        out.push({ nx: x0 / 1000, ny: y0 / 1000, cnt: c0, alpha: 1 - a });
+      }
+    }
+    return out;
+  };
+  return { r: interpTeam(fr0.r, fr1.r), d: interpTeam(fr0.d, fr1.d) };
+}
+
+// MAIN CALIBRATED MAP CANVAS + OFFSCREEN FOG COMPOSITOR + ZOOM/PAN
+const canvas = document.getElementById("mapCanvas");
+const ctx = canvas.getContext("2d");
+const fogCanvas = document.createElement("canvas");
+const fogCtx = fogCanvas.getContext("2d");
+let renderedWards = [];
+let renderedClusters = [];
+
+function getMapSize() {
+  const wrap = document.getElementById("mapWrap");
+  return Math.max(280, Math.floor(wrap.getBoundingClientRect().width));
+}
+function clampPan(size) {
+  const minP = size - size * state.zoom;
+  state.panX = Math.max(minP, Math.min(0, state.panX));
+  state.panY = Math.max(minP, Math.min(0, state.panY));
+}
+function screenToMap(sx, sy) {
+  return { x: (sx - state.panX) / state.zoom, y: (sy - state.panY) / state.zoom };
+}
+function updateZoomUi() {
+  const btn = document.getElementById("btnZoomReset");
+  if (btn) btn.textContent = `${state.zoom.toFixed(1)}×`;
+  canvas.style.cursor = state.zoom > 1.01 ? "grab" : "crosshair";
+}
+function setZoom(nextZoom, anchorX = null, anchorY = null) {
+  const size = getMapSize();
+  const clamped = Math.max(1, Math.min(4.5, nextZoom));
+  const ax = anchorX != null ? anchorX : size / 2;
+  const ay = anchorY != null ? anchorY : size / 2;
+  const mapPt = screenToMap(ax, ay);
+  state.zoom = clamped;
+  if (clamped <= 1.001) {
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+  } else {
+    state.panX = ax - mapPt.x * state.zoom;
+    state.panY = ay - mapPt.y * state.zoom;
+    clampPan(size);
+  }
+  updateZoomUi();
+  drawMap();
+}
+
+function renderFogOfWar(size, dpr, pxPerWorld, match, tSec, heroCurPos, smoothWaves) {
+  if (state.fogMode === "off" || !match) return;
+  if (fogCanvas.width !== size * dpr || fogCanvas.height !== size * dpr) {
+    fogCanvas.width = size * dpr;
+    fogCanvas.height = size * dpr;
+  }
+  fogCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fogCtx.globalCompositeOperation = "source-over";
+  fogCtx.clearRect(0, 0, size, size);
+  fogCtx.fillStyle = "rgba(6, 11, 24, 0.46)";
+  fogCtx.fillRect(0, 0, size, size);
+
+  fogCtx.globalCompositeOperation = "destination-out";
+  const punch = (cx, cy, worldR) => {
+    const r = worldR * pxPerWorld;
+    if (r <= 1) return;
+    const g = fogCtx.createRadialGradient(cx, cy, r * 0.90, cx, cy, r);
+    g.addColorStop(0, "rgba(0,0,0,1)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    fogCtx.fillStyle = g;
+    fogCtx.beginPath();
+    fogCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    fogCtx.fill();
+  };
+
+  const teams = state.fogMode === "both" ? [2, 3] : [Number(state.fogMode)];
+  const day = isDaytime(tSec);
+  const heroR = day ? 1800 : 800;
+  const towerR = day ? 1900 : 800;
+
+  for (const tid of teams) {
+    const fPt = tid === 2 ? [8928, 9446] : [23536, 22976];
+    const aPt = tid === 2 ? [10450, 10850] : [22100, 21650];
+    const [fnx, fny] = worldToNorm(fPt[0], fPt[1]);
+    const [anx, any] = worldToNorm(aPt[0], aPt[1]);
+    punch(fnx * size, fny * size, 1900);
+    punch(anx * size, any * size, 2300);
+
+    for (const p of match.players) {
+      if (p.team !== tid) continue;
+      const hp = heroCurPos.get(p.player_id);
+      if (hp && hp.alive) punch(hp.nx * size, hp.ny * size, heroR);
+    }
+    for (const w of match.wards) {
+      if (w.team !== tid || w.x == null || w.placed_s == null || w.end_s == null) continue;
+      if (w.placed_s <= tSec && tSec < w.end_s) {
+        const [wnx, wny] = worldToNorm(w.x, w.y);
+        punch(wnx * size, wny * size, w.type === "observer" ? 1600 : 150);
+      }
+    }
+    for (const tw of (match.towers || [])) {
+      if (tw.team !== tid) continue;
+      if (tw.death_s != null && tSec >= tw.death_s) continue;
+      punch((tw.qx / 1000) * size, (tw.qy / 1000) * size, towerR);
+    }
+    const wArr = tid === 2 ? smoothWaves.r : smoothWaves.d;
+    for (const cw of wArr) punch(cw.nx * size, cw.ny * size, 750);
+  }
+  ctx.drawImage(fogCanvas, 0, 0, size, size);
+}
+
+function drawMap() {
+  if (!INDEX) return;
+  const size = getMapSize();
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+  }
+  clampPan(size);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+
+  const pxPerWorld = size / WORLD_SPAN;
+  const invS = 1 / Math.pow(state.zoom, 0.55);
+  const isLive = state.mapMode === "live" && state.scope !== "all";
+  const curMatch = isLive ? getMatchById(state.scope) : null;
+  const lm = curMatch?.landmarks || INDEX.meta?.landmarks;
+  const fogActive = isLive && curMatch && curMatch._fullLoaded && state.fogMode !== "off";
+  const hideAllGamesDots = !isLive && state.scope === "all" && !state.selectedCluster && !state.showAllDots;
+
+  ctx.save();
+  ctx.translate(state.panX, state.panY);
+  ctx.scale(state.zoom, state.zoom);
+
+  if (mapLoaded) {
+    ctx.drawImage(mapImg, 0, 0, size, size);
+    if (!fogActive) {
+      ctx.fillStyle = "rgba(0,0,0,0.20)";
+      ctx.fillRect(0, 0, size, size);
+    }
+  } else {
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  if (isLive) {
+    const day = isDaytime(state.liveTime);
+    const dnEl = document.getElementById("dayNightBadge");
+    if (dnEl) {
+      dnEl.textContent = day ? "☀ Day" : "🌙 Night";
+      dnEl.style.color = day ? "#fbbf24" : "#93c5fd";
+    }
+  }
+
+  const heroCurPos = new Map();
+  const smoothWaves = (isLive && curMatch && curMatch._fullLoaded) ? sampleLaneWavesAt(curMatch, state.liveTime) : { r: [], d: [] };
+  if (isLive && curMatch && curMatch._fullLoaded) {
+    for (const p of curMatch.players) {
+      const cur = sampleHeroAt(curMatch, p.player_id, state.liveTime);
+      if (cur) heroCurPos.set(p.player_id, cur);
+    }
+  }
+
+  // Selected ward lead-up detection (hero about to ward spotlight + target reticle)
+  const selWard = (isLive && curMatch) ? curMatch.wards.find(w => wardKey(w) === state.selectedWardKey) : null;
+  const isWardLeadup = Boolean(selWard && selWard.placed_s != null && state.liveTime >= selWard.placed_s - 6.5 && state.liveTime <= selWard.placed_s + 1.5);
+  const wardingHeroId = isWardLeadup ? selWard.player_id : null;
+
+  // 1. Standing Towers & Smooth Circular Lane Creeps
+  if (isLive && curMatch && curMatch._fullLoaded && state.showCreeps) {
+    const t = state.liveTime;
+    const twHalf = 4.2 * invS;
+    for (const tw of (curMatch.towers || [])) {
+      if (tw.death_s != null && t >= tw.death_s) continue;
+      const tx = (tw.qx / 1000) * size, ty = (tw.qy / 1000) * size;
+      ctx.fillStyle = tw.team === 2 ? "#22c55e" : "#ef4444";
+      ctx.strokeStyle = "rgba(0,0,0,0.9)";
+      ctx.lineWidth = 1.4 * invS;
+      ctx.fillRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
+      ctx.strokeRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
+    }
+
+    const drawCircularWaves = (arr, fill) => {
+      const pipR = 3.6 * invS;
+      for (const cw of arr) {
+        const wx = cw.nx * size, wy = cw.ny * size;
+        const pips = Math.min(3, Math.max(1, Math.ceil(cw.cnt / 2)));
+        const offsets = pips === 1 ? [[0, 0]] : (pips === 2 ? [[-3.4 * invS, -1.2 * invS], [3.4 * invS, 1.2 * invS]] : [[-3.8 * invS, 2.2 * invS], [0, -3.2 * invS], [3.8 * invS, 2.2 * invS]]);
+        ctx.save();
+        if (cw.alpha != null) ctx.globalAlpha = cw.alpha;
+        for (const [ox, oy] of offsets) {
+          ctx.beginPath();
+          ctx.arc(wx + ox, wy + oy, pipR, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(0,0,0,0.88)";
+          ctx.lineWidth = 1.2 * invS;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    };
+    drawCircularWaves(smoothWaves.r, "#4ade80");
+    drawCircularWaves(smoothWaves.d, "#fb7185");
+  }
+
+  // 1b. Approximate Real-Time Fog of War
+  if (fogActive) {
+    renderFogOfWar(size, dpr, pxPerWorld, curMatch, state.liveTime, heroCurPos, smoothWaves);
+  }
+
+  // 2. Twin Gates & Roshan Landmarks
+  if (state.showLandmarks && lm) {
+    const drawLm = (x, y, label, col, r = 5, ringR = 0) => {
+      const [nx, ny] = worldToNorm(x, y);
+      const cx = nx * size, cy = ny * size;
+      const rr = r * invS;
+      if (ringR > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR * pxPerWorld, 0, Math.PI * 2);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.24;
+        ctx.setLineDash([4 * invS, 4 * invS]);
+        ctx.lineWidth = 1.2 * invS;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.85)";
+      ctx.lineWidth = 1.5 * invS;
+      ctx.stroke();
+      if (label) {
+        ctx.font = `600 ${(12 * invS).toFixed(1)}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.fillStyle = "rgba(0,0,0,0.8)";
+        ctx.fillText(label, cx + rr + 5 * invS, cy + 5 * invS);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(label, cx + rr + 4 * invS, cy + 4 * invS);
+      }
+    };
+    if (lm.top_gate) drawLm(lm.top_gate.x, lm.top_gate.y, "Top Gate", "#c084fc", 5.5, 2400);
+    if (lm.bot_gate) drawLm(lm.bot_gate.x, lm.bot_gate.y, "Bot Gate", "#c084fc", 5.5, 2400);
+    for (const rp of (lm.rosh_pits || [])) drawLm(rp.x, rp.y, "Rosh", "#fb923c", 4, 0);
+  }
+
+  // 3. Hotspot Clusters (Static Overlay Mode — clickable on map!)
+  renderedClusters = [];
+  if (!isLive && state.showClusters) {
+    for (const c of computeHotspots(scopeWards()).slice(0, 40)) {
+      const [nx, ny] = worldToNorm(c.x, c.y);
+      const cx = nx * size, cy = ny * size;
+      const rad = 900 * pxPerWorld;
+      renderedClusters.push({ c, cx, cy, r: rad });
+      const isSel = state.selectedCluster?.id === c.id;
+      const col = c.sideLetter === "R" ? "#34d399" : "#f87171";
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? "rgba(251,191,36,0.26)" : (hideAllGamesDots ? "rgba(251,191,36,0.14)" : "rgba(251,191,36,0.08)");
+      ctx.strokeStyle = isSel ? "#fbbf24" : col;
+      ctx.setLineDash([5 * invS, 3 * invS]);
+      ctx.lineWidth = (isSel ? 2.6 : 1.7) * invS;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.font = `700 ${(12 * invS).toFixed(1)}px ui-monospace, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const labelY = hideAllGamesDots ? cy : (cy - rad - 6 * invS);
+      ctx.fillStyle = "rgba(0,0,0,0.85)";
+      ctx.fillText(`×${c.count}`, cx + 1 * invS, labelY + 1 * invS);
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(`×${c.count}`, cx, labelY);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+    }
+  }
+
+  const wards = hideAllGamesDots ? [] : filteredMapWards();
+
+  // 4. Vision Radii
+  if (state.showVision) {
+    const singleFogTeam = (fogActive && (state.fogMode === "2" || state.fogMode === "3")) ? Number(state.fogMode) : null;
+    for (const w of wards) {
+      if (isLive && state.liveTime >= w.end_s) continue;
+      const focus = wardKey(w) === state.selectedWardKey || wardKey(w) === state.hoverWardKey;
+      if (singleFogTeam && w.team !== singleFogTeam && !focus) continue;
+      const [nx, ny] = worldToNorm(w.x, w.y);
+      const cx = nx * size, cy = ny * size;
+      const rPx = (w.type === "observer" ? 1600 : 1000) * pxPerWorld;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      if (w.type === "observer") {
+        ctx.fillStyle = w.team === 2
+          ? (focus ? "rgba(52,211,153,0.18)" : (fogActive ? "rgba(52,211,153,0.03)" : "rgba(52,211,153,0.08)"))
+          : (focus ? "rgba(248,113,113,0.18)" : (fogActive ? "rgba(248,113,113,0.03)" : "rgba(248,113,113,0.08)"));
+        ctx.strokeStyle = w.team === 2
+          ? (focus ? "rgba(52,211,153,0.95)" : (fogActive ? "rgba(52,211,153,0.60)" : "rgba(52,211,153,0.34)"))
+          : (focus ? "rgba(248,113,113,0.95)" : (fogActive ? "rgba(248,113,113,0.60)" : "rgba(248,113,113,0.34)"));
+      } else {
+        ctx.fillStyle = focus ? "rgba(56,189,248,0.18)" : "rgba(56,189,248,0.05)";
+        ctx.strokeStyle = focus ? "rgba(56,189,248,0.9)" : "rgba(56,189,248,0.32)";
+      }
+      ctx.lineWidth = (focus ? 2 : (fogActive ? 1.4 : 1)) * invS;
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // 4b. Target Reticle & Guide Line BEFORE selected ward is placed
+  if (isWardLeadup && selWard && state.liveTime < selWard.placed_s && selWard.x != null) {
+    const [wnx, wny] = worldToNorm(selWard.x, selWard.y);
+    const tx = wnx * size, ty = wny * size;
+    const remSec = Math.max(0, selWard.placed_s - state.liveTime);
+    const col = selWard.type === "observer" ? "#fbbf24" : "#38bdf8";
+    const placerPos = heroCurPos.get(selWard.player_id);
+
+    ctx.save();
+    if (placerPos && placerPos.alive) {
+      ctx.beginPath();
+      ctx.moveTo(placerPos.nx * size, placerPos.ny * size);
+      ctx.lineTo(tx, ty);
+      ctx.strokeStyle = "rgba(56,189,248,0.75)";
+      ctx.lineWidth = 2 * invS;
+      ctx.setLineDash([5 * invS, 4 * invS]);
+      ctx.stroke();
+    }
+    ctx.setLineDash([4 * invS, 3 * invS]);
+    ctx.beginPath();
+    ctx.arc(tx, ty, 11 * invS, 0, Math.PI * 2);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2 * invS;
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(tx, ty, 3 * invS, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+
+    const lbl = `${selWard.type === "observer" ? "OBS" : "SEN"} in ${remSec.toFixed(1)}s`;
+    ctx.font = `700 ${(11 * invS).toFixed(1)}px ui-monospace, monospace`;
+    ctx.fillStyle = "rgba(0,0,0,0.88)";
+    ctx.fillText(lbl, tx + 13 * invS, ty + 4 * invS);
+    ctx.fillStyle = col;
+    ctx.fillText(lbl, tx + 12 * invS, ty + 3 * invS);
+    ctx.restore();
+  }
+
+  // 5. Hero Movement Trails & Kill Flashes
+  const spottedHeroIds = new Set();
+  if (isLive && curMatch && curMatch._fullLoaded) {
+    const t = state.liveTime;
+    const trailLen = state.trailSec;
+    for (const p of curMatch.players) {
+      const cur = heroCurPos.get(p.player_id);
+      if (!cur || !cur.alive) continue;
+      const pts = [];
+      const steps = Math.max(5, Math.round(trailLen));
+      for (let k = steps; k >= 0; k--) {
+        const s = sampleHeroAt(curMatch, p.player_id, t - (k / steps) * trailLen);
+        if (s && s.alive) pts.push({ x: s.nx * size, y: s.ny * size, smk: s.smoked });
+      }
+      if (pts.length >= 2) {
+        const rgb = p.team === 2 ? "52,211,153" : "248,113,113";
+        for (let i = 1; i < pts.length; i++) {
+          const p0 = pts[i - 1], p1 = pts[i];
+          if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > size * 0.16) continue;
+          const alpha = 0.08 + 0.62 * (i / (pts.length - 1));
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = p1.smk ? `rgba(192,132,252,${alpha.toFixed(2)})` : `rgba(${rgb},${alpha.toFixed(2)})`;
+          ctx.lineWidth = (1.5 + 1.5 * (i / pts.length)) * invS;
+          ctx.lineCap = "round";
+          ctx.stroke();
+        }
+      }
+    }
+
+    for (const kd of (curMatch.kills || [])) {
+      if (kd.time_s == null || kd.x == null) continue;
+      const age = t - kd.time_s;
+      if (age >= 0 && age <= 4.0) {
+        const [nx, ny] = worldToNorm(kd.x, kd.y);
+        const kx = nx * size, ky = ny * size;
+        const prog = age / 4.0;
+        ctx.save();
+        ctx.globalAlpha = 1 - prog;
+        ctx.beginPath();
+        ctx.arc(kx, ky, (10 + prog * 18) * invS, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2.5 * invS;
+        ctx.stroke();
+        ctx.font = `700 ${(12 * invS).toFixed(1)}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.fillStyle = "#fca5a5";
+        ctx.fillText(`✕ ${kd.victim}`, kx + 10 * invS, ky - 8 * invS);
+        ctx.restore();
+      }
+    }
+  }
+
+  // 6. HIGH-VISIBILITY "WARD SEES HERO" SIGHT CHAINS
+  if (isLive && curMatch && curMatch._fullLoaded && state.showChains) {
+    const t = state.liveTime;
+    const obsPxR = 1600 * pxPerWorld;
+    const dashOffset = -(performance.now() / 35) % 24;
+
+    for (const w of wards) {
+      if (w.type !== "observer" || t < w.placed_s || t >= w.end_s) continue;
+      if (!w.spot_pings || !w.spot_pings.length) continue;
+      const [nx, ny] = worldToNorm(w.x, w.y);
+      const wx = nx * size, wy = ny * size;
+      const enemyTeam = w.team === 2 ? 3 : 2;
+
+      for (const p of curMatch.players) {
+        if (p.team !== enemyTeam) continue;
+        const hp = heroCurPos.get(p.player_id);
+        if (!hp || !hp.alive || hp.smoked) continue;
+        const hx = hp.nx * size, hy = hp.ny * size;
+        if (Math.hypot(hx - wx, hy - wy) > obsPxR) continue;
+
+        const confirmed = w.spot_pings.some(([ps, pid]) => pid === p.player_id && t >= ps - 1.5 && t <= ps + 16.0);
+        if (!confirmed) continue;
+
+        spottedHeroIds.add(p.player_id);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(hx, hy);
+        ctx.strokeStyle = "rgba(250,204,21,0.34)";
+        ctx.lineWidth = 7 * invS;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(hx, hy);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.6 * invS;
+        ctx.setLineDash([7 * invS, 5 * invS]);
+        ctx.lineDashOffset = dashOffset * invS;
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(wx, wy, 13 * invS, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(253,224,71,0.85)";
+        ctx.lineWidth = 2 * invS;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // 7. REAL DOTA 2 WARD ICONS + PLACEMENT / DEWARD ANIMATIONS
+  renderedWards = [];
+  for (const w of wards) {
+    const [nx, ny] = worldToNorm(w.x, w.y);
+    const cx = nx * size, cy = ny * size;
+    const wk = wardKey(w);
+    const isSel = wk === state.selectedWardKey;
+    const isHov = wk === state.hoverWardKey;
+    const teamCol = w.team === 2 ? "#34d399" : "#f87171";
+
+    if (isLive) {
+      const t = state.liveTime;
+      const placeAge = t - (w.placed_s ?? 0);
+      if (placeAge >= 0 && placeAge <= 3.5) {
+        const prog = placeAge / 3.5;
+        const rippleCol = w.type === "observer" ? "#fbbf24" : "#38bdf8";
+        const hp = heroCurPos.get(w.player_id);
+        if (hp && placeAge <= 2.2) {
+          ctx.save();
+          ctx.globalAlpha = 1 - placeAge / 2.2;
+          ctx.beginPath();
+          ctx.moveTo(hp.nx * size, hp.ny * size);
+          ctx.lineTo(cx, cy);
+          ctx.strokeStyle = w.tree_cut ? "#bef264" : rippleCol;
+          ctx.lineWidth = 2.4 * invS;
+          ctx.setLineDash([4 * invS, 3 * invS]);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.globalAlpha = (1 - prog) * 0.95;
+        ctx.beginPath();
+        ctx.arc(cx, cy, (10 + prog * 28) * invS, 0, Math.PI * 2);
+        ctx.strokeStyle = w.tree_cut ? "#bef264" : rippleCol;
+        ctx.lineWidth = 2.6 * (1 - prog * 0.45) * invS;
+        ctx.stroke();
+
+        const tagTxt = w.type === "observer" ? (w.tree_cut ? "+OBS · QB" : "+OBS") : "+SEN";
+        ctx.font = `700 ${(12 * invS).toFixed(1)}px ui-monospace, monospace`;
+        const ty = cy - (14 + prog * 14) * invS;
+        ctx.fillStyle = "rgba(0,0,0,0.85)";
+        ctx.fillText(tagTxt, cx + 11 * invS, ty + 1 * invS);
+        ctx.fillStyle = w.tree_cut ? "#bef264" : rippleCol;
+        ctx.fillText(tagTxt, cx + 10 * invS, ty);
+        ctx.restore();
+      }
+
+      const dwDur = Math.max(3.6, 3.6 * state.speed);
+      if (w.outcome === "killed" && t >= w.end_s && t <= w.end_s + dwDur) {
+        const dAge = t - w.end_s;
+        const dProg = dAge / dwDur;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - dProg * 0.85);
+        ctx.beginPath();
+        ctx.arc(cx, cy, (7 + dProg * 28) * invS, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2.6 * (1 - dProg * 0.4) * invS;
+        ctx.stroke();
+        if (dProg < 0.7) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, (5 + (dProg / 0.7) * 18) * invS, 0, Math.PI * 2);
+          ctx.strokeStyle = "#fca5a5";
+          ctx.lineWidth = 1.8 * invS;
+          ctx.stroke();
+        }
+        const xsz = 7 * invS;
+        ctx.beginPath();
+        ctx.moveTo(cx - xsz, cy - xsz); ctx.lineTo(cx + xsz, cy + xsz);
+        ctx.moveTo(cx + xsz, cy - xsz); ctx.lineTo(cx - xsz, cy + xsz);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2.8 * invS;
+        ctx.stroke();
+        ctx.font = `700 ${(12 * invS).toFixed(1)}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.fillStyle = "rgba(0,0,0,0.85)";
+        ctx.fillText(`DEWARD`, cx + 11 * invS, cy - (5 + dProg * 10) * invS);
+        ctx.fillStyle = "#fca5a5";
+        ctx.fillText(`DEWARD`, cx + 10 * invS, cy - (6 + dProg * 10) * invS);
+        ctx.restore();
+        continue;
+      }
+    }
+
+    renderedWards.push({ w, cx, cy });
+    const r = ((isSel || isHov) ? 9.4 : (w.type === "observer" ? 7.6 : 6.6)) * invS;
+
+    if (!isLive && w.outcome === "killed") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 2.6 * invS, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ef4444";
+      ctx.setLineDash([2.5 * invS, 2 * invS]);
+      ctx.lineWidth = 1.5 * invS;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (isLive && w.placed_s != null) {
+      const maxL = w.type === "observer" ? 360 : 420;
+      const rem = Math.max(0, Math.min(1, (w.end_s - state.liveTime) / maxL));
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 2.2 * invS, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rem);
+      ctx.strokeStyle = w.type === "observer" ? "#fbbf24" : "#38bdf8";
+      ctx.lineWidth = 2 * invS;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 1.1 * invS, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b1120";
+    ctx.fill();
+    ctx.strokeStyle = isSel ? "#ffffff" : teamCol;
+    ctx.lineWidth = (isSel ? 2.4 : 1.9) * invS;
+    ctx.stroke();
+
+    const sprite = w.type === "observer" ? wardImg.observer : wardImg.sentry;
+    if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, r - 0.4 * invS), 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(sprite, cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, r - 1.5 * invS), 0, Math.PI * 2);
+      ctx.fillStyle = w.type === "observer" ? "#fbbf24" : "#38bdf8";
+      ctx.fill();
+    }
+  }
+
+  // 8. HERO MINIMAP ICONS (with Spotlight on Hero About to Ward + static Smoke halo + gold Spotted ring)
+  if (isLive && curMatch && curMatch._fullLoaded) {
+    const iconR = Math.max(8.4, Math.min(10.8, size * 0.0155)) * invS;
+    const orderedPlayers = [...curMatch.players].sort((a, b) => (a.player_id === wardingHeroId ? 1 : 0) - (b.player_id === wardingHeroId ? 1 : 0));
+    for (const p of orderedPlayers) {
+      const cur = heroCurPos.get(p.player_id);
+      if (!cur) continue;
+      const hx = cur.nx * size, hy = cur.ny * size;
+      const teamCol = p.team === 2 ? "#34d399" : "#f87171";
+      const isWardingHero = p.player_id === wardingHeroId;
+
+      ctx.save();
+      if (!cur.alive) ctx.globalAlpha = 0.35;
+
+      if (isWardingHero) {
+        ctx.beginPath();
+        ctx.arc(hx, hy, iconR + 8.5 * invS, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(56,189,248,0.22)";
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.6 * invS;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(hx, hy, iconR + 4.2 * invS, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.0 * invS;
+        ctx.stroke();
+
+        const pillTxt = "WARDING";
+        ctx.font = `800 ${(9.5 * invS).toFixed(1)}px ui-sans-serif, system-ui, sans-serif`;
+        const tw = ctx.measureText(pillTxt).width;
+        const pw = tw + 10 * invS, ph = 14 * invS;
+        const px = hx - pw / 2, py = hy - iconR - 22 * invS;
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, ph, 4 * invS);
+        ctx.fill();
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 1.1 * invS;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pillTxt, hx, py + ph / 2);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+      }
+
+      if (cur.alive && cur.smoked) {
+        ctx.beginPath();
+        ctx.arc(hx, hy, iconR + 4.2 * invS, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(168,85,247,0.26)";
+        ctx.strokeStyle = "#c084fc";
+        ctx.lineWidth = 1.6 * invS;
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (cur.alive && spottedHeroIds.has(p.player_id)) {
+        ctx.beginPath();
+        ctx.arc(hx, hy, iconR + 4.0 * invS, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(250,204,21,0.22)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.2 * invS;
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(hx, hy, iconR + 1.5 * invS, 0, Math.PI * 2);
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+      ctx.strokeStyle = isWardingHero ? "#ffffff" : teamCol;
+      ctx.lineWidth = (isWardingHero ? 2.6 : 2.2) * invS;
+      ctx.stroke();
+
+      const img = getHeroCanvasImg(p.hero_short, p.hero);
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hx, hy, iconR, 0, Math.PI * 2);
+        ctx.clip();
+        // Center-crop square in case fallback portrait is landscape
+        const sw = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - sw) / 2, sy = (img.naturalHeight - sw) / 2;
+        ctx.drawImage(img, sx, sy, sw, sw, hx - iconR, hy - iconR, iconR * 2, iconR * 2);
+        ctx.restore();
+      } else {
+        ctx.font = `700 ${(10 * invS).toFixed(1)}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText((p.hero || "?").slice(0, 2).toUpperCase(), hx, hy);
+      }
+
+      if (!cur.alive) {
+        const dx = 6 * invS;
+        ctx.beginPath();
+        ctx.moveTo(hx - dx, hy - dx); ctx.lineTo(hx + dx, hy + dx);
+        ctx.moveTo(hx + dx, hy - dx); ctx.lineTo(hx - dx, hy + dx);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2 * invS;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+
+  if (hideAllGamesDots) {
+    ctx.save();
+    const msg = "Showing repeat hotspots only · click any cluster or check 'All dots'";
+    ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+    const mw = ctx.measureText(msg).width;
+    const bx = (size - mw - 20) / 2, by = size - 32;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+    ctx.beginPath();
+    ctx.roundRect(bx, by, mw + 20, 22, 6);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(msg, size / 2, by + 11);
+    ctx.restore();
+  }
+
+  drawTimelineStrip();
+}
+
+// Smooth 60fps Replay Loop
+function tickLoop(nowMs) {
+  if (!state.playing) return;
+  if (!state.lastFrameMs) state.lastFrameMs = nowMs;
+  const dt = Math.min(0.1, (nowMs - state.lastFrameMs) / 1000);
+  state.lastFrameMs = nowMs;
+
+  const slider = document.getElementById("timeSlider");
+  const maxT = Number(slider.max) || 2400;
+  state.liveTime += dt * state.speed;
+  if (state.liveTime > maxT) state.liveTime = -90;
+  slider.value = String(state.liveTime);
+  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+  drawMap();
+  requestAnimationFrame(tickLoop);
+}
+function startPlayback() {
+  if (state.scope === "all") return;
+  if (!state.playing) {
+    state.playing = true;
+    state.lastFrameMs = 0;
+    document.getElementById("btnPlay").textContent = "Pause";
+    requestAnimationFrame(tickLoop);
+  }
+}
+function stopPlayback() {
+  state.playing = false;
+  document.getElementById("btnPlay").textContent = "Play";
+}
+
+// Map Hover Tooltip, Zoom/Pan, & Click
+function findNearestWard(sx, sy) {
+  const mp = screenToMap(sx, sy);
+  let best = null, bestD = 17 / state.zoom;
+  for (const pt of renderedWards) {
+    const d = Math.hypot(pt.cx - mp.x, pt.cy - mp.y);
+    if (d < bestD) { bestD = d; best = pt; }
+  }
+  return best;
+}
+function findNearestCluster(sx, sy) {
+  const mp = screenToMap(sx, sy);
+  let best = null, bestD = Infinity;
+  for (const cl of renderedClusters) {
+    const d = Math.hypot(cl.cx - mp.x, cl.cy - mp.y);
+    if (d <= cl.r && d < bestD) { bestD = d; best = cl; }
+  }
+  return best;
+}
+
+const hoverTip = document.getElementById("hoverTip");
+let isPanning = false, dragMoved = false, panStartX = 0, panStartY = 0, panOrigX = 0, panOrigY = 0;
+
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.22 : (1 / 1.22);
+  setZoom(state.zoom * factor, sx, sy);
+}, { passive: false });
+
+canvas.addEventListener("dblclick", e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (state.zoom > 1.05) setZoom(1);
+  else setZoom(2.2, sx, sy);
+});
+
+canvas.addEventListener("mousedown", e => {
+  if (e.button !== 0 || state.zoom <= 1.01) return;
+  isPanning = true; dragMoved = false;
+  panStartX = e.clientX; panStartY = e.clientY;
+  panOrigX = state.panX; panOrigY = state.panY;
+  canvas.style.cursor = "grabbing";
+});
+window.addEventListener("mouseup", () => {
+  if (!isPanning) return;
+  isPanning = false;
+  updateZoomUi();
+});
+
+canvas.addEventListener("mousemove", e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  if (isPanning) {
+    const dx = e.clientX - panStartX, dy = e.clientY - panStartY;
+    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    state.panX = panOrigX + dx;
+    state.panY = panOrigY + dy;
+    clampPan(getMapSize());
+    hoverTip.classList.add("hidden");
+    drawMap();
+    return;
+  }
+  const hit = findNearestWard(mx, my);
+  if (hit) {
+    state.hoverWardKey = wardKey(hit.w);
+    const w = hit.w;
+    hoverTip.innerHTML = `
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-semibold">${wardAvatarHtml(w.type, w.team)}${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}${esc(w.player_name)}</span>
+          <span class="font-mono text-[var(--muted-foreground)]">${w.placed_str}</span>
+        </div>
+        ${lifeBarHtml(w)}
+        <div class="flex items-center justify-between font-mono">
+          <span class="inline-flex items-center gap-1" style="color:#fbbf24">${ICO.eye}${w.type === "observer" ? `${w.spotted_s}s (${w.spotted_count}h)` : `${(w.dewarded_obs_indices || []).length} dw`}</span>
+          <span class="inline-flex items-center gap-1">${tagChipsHtml(w, 2)}</span>
+        </div>
+      </div>
+    `;
+    hoverTip.classList.remove("hidden");
+    hoverTip.style.left = Math.min(rect.width - 250, Math.max(8, mx + 12)) + "px";
+    hoverTip.style.top = Math.min(rect.height - 95, Math.max(8, my - 12)) + "px";
+    drawMap();
+  } else if (state.hoverWardKey != null) {
+    state.hoverWardKey = null;
+    hoverTip.classList.add("hidden");
+    drawMap();
+  }
+});
+canvas.addEventListener("mouseleave", () => {
+  state.hoverWardKey = null;
+  hoverTip.classList.add("hidden");
+  drawMap();
+});
+canvas.addEventListener("click", e => {
+  if (dragMoved) { dragMoved = false; return; }
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const hit = findNearestWard(sx, sy);
+  if (hit) {
+    state.selectedWardKey = wardKey(hit.w);
+    state.selectedCluster = null;
+    updateAll();
+    return;
+  }
+  const clHit = findNearestCluster(sx, sy);
+  if (clHit) {
+    state.selectedCluster = (state.selectedCluster?.id === clHit.c.id) ? null : clHit.c;
+    state.selectedWardKey = null;
+    renderClusterDossier(state.selectedCluster);
+    updateAll();
+  }
+});
+
+// Selector & URL Sync
+function syncUrl() {
+  DL30.setUrlParams({
+    team: state.teamSlug !== "all" ? state.teamSlug : null,
+    match: state.scope !== "all" ? state.scope : null,
+  });
+}
+
+function populateMatchDropdown() {
+  const sel = document.getElementById("matchSelect");
+  const list = teamFilteredMatches();
+  const teamRec = teamList.find(t => t.slug === state.teamSlug);
+  const allLbl = teamRec ? `All ${teamRec.name} Maps (${list.length} · Hotspots)` : `All DL30 Maps (${list.length} · Hotspots)`;
+
+  const opts = list.map(m => {
+    const win = m.meta?.radiant_win ? m._rTag : m._dTag;
+    const dt = fmtDateShort(m.meta?.start_time);
+    return `<option value="${m.match_id}">${dt ? dt + " · " : ""}${esc(m._rName)} (R) vs ${esc(m._dName)} (D) · ${fmtSec(m.meta?.duration)} · ${esc(win)} W</option>`;
+  });
+  opts.push(`<option value="all">${esc(allLbl)}</option>`);
+  sel.innerHTML = opts.join("");
+
+  if (state.scope !== "all" && !list.some(m => String(m.match_id) === state.scope)) {
+    state.scope = list.length ? String(list[0].match_id) : "all";
+  }
+  sel.value = state.scope;
+}
+
+function renderFocusTeamButtons() {
+  const bar = document.getElementById("focusTeamBar");
+  const m = state.scope !== "all" ? getMatchById(state.scope) : null;
+  let choices = [];
+  if (m) {
+    choices = [
+      { val: "all", label: "Both Teams" },
+      { val: m._rName, label: `${m._rTag} (R)`, logo: m._rName },
+      { val: m._dName, label: `${m._dTag} (D)`, logo: m._dName },
+    ];
+  } else if (state.teamSlug !== "all") {
+    const rec = teamList.find(t => t.slug === state.teamSlug);
+    if (rec) {
+      choices = [
+        { val: rec.name, label: `${rec.name} only`, logo: rec.name },
+        { val: "all", label: "+ Opponents" },
+      ];
+    }
+  }
+  if (choices.length && !choices.some(c => c.val === state.focusTeam)) {
+    state.focusTeam = choices[0].val;
+  }
+  bar.innerHTML = choices.map(c => {
+    const act = c.val === state.focusTeam;
+    return `<button data-ft="${esc(c.val)}" class="px-2 py-1 rounded-md border inline-flex items-center gap-1 ${act ? "pill-active" : "pill-idle"}">${c.logo ? DL30.teamLogo(c.logo, "", "w-4 h-4") : ""}<span>${esc(c.label)}</span></button>`;
+  }).join("");
+  bar.querySelectorAll("button[data-ft]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.focusTeam = btn.dataset.ft;
+      state.selectedCluster = null;
+      renderFocusTeamButtons();
+      updateAll();
+    });
+  });
+}
+
+function syncSelectors() {
+  document.getElementById("teamSelect").value = state.teamSlug;
+  const teamRec = teamList.find(t => t.slug === state.teamSlug);
+  document.getElementById("teamLogoSlot").innerHTML = teamRec ? DL30.teamLogo(teamRec.name, teamRec.tag, "w-6 h-6") : "";
+  const scoutBtn = document.getElementById("btnScoutTeam");
+  if (teamRec) {
+    scoutBtn.href = `./index.html?team=${encodeURIComponent(teamRec.slug)}`;
+    scoutBtn.classList.remove("hidden");
+  } else {
+    scoutBtn.classList.add("hidden");
+  }
+
+  populateMatchDropdown();
+  renderFocusTeamButtons();
+
+  const isAll = state.scope === "all";
+  document.getElementById("btnMapLive").disabled = isAll;
+  document.getElementById("btnMapLive").classList.toggle("opacity-40", isAll);
+  if (isAll) { stopPlayback(); state.mapMode = "static"; }
+
+  const m = !isAll ? getMatchById(state.scope) : null;
+  document.getElementById("scopeMeta").textContent = m
+    ? `${m._rTag}(R) vs ${m._dTag}(D) · ${fmtSec(m.meta?.duration)} · ${m.meta?.radiant_score}–${m.meta?.dire_score} · #${m.match_id}`
+    : `${activeMatches().length} maps · ${scopeWards().length} wards`;
+
+  // Update Fog button labels with actual team tags for this match
+  const radBtn = document.querySelector('#fogBtns button[data-fog="2"]');
+  const direBtn = document.querySelector('#fogBtns button[data-fog="3"]');
+  if (radBtn && direBtn) {
+    radBtn.textContent = m ? `${m._rTag} (R)` : "Rad";
+    direBtn.textContent = m ? `${m._dTag} (D)` : "Dire";
+  }
+}
+
+function syncMapModePills() {
+  const isLive = state.mapMode === "live" && state.scope !== "all";
+  document.querySelectorAll("#mapViewModeBar button[data-mapmode]").forEach(b => {
+    const act = b.dataset.mapmode === (isLive ? "live" : "static");
+    b.classList.toggle("pill-active", act);
+    b.classList.toggle("pill-idle", !act);
+  });
+  document.getElementById("playbackBar").classList.toggle("hidden", !isLive);
+  document.getElementById("phaseFilterBar").classList.toggle("hidden", isLive);
+}
+function syncWardTypePills() {
+  document.querySelectorAll("#wardTypeBar button[data-wtype]").forEach(b => {
+    const act = b.dataset.wtype === state.wardType;
+    b.classList.toggle("pill-active", act);
+    b.classList.toggle("pill-idle", !act);
+  });
+}
+
+function updateAll() {
+  if (!INDEX) return;
+  renderCueDeck();
+  const list = filteredMapWards();
+  const selW = scopeWards().find(w => wardKey(w) === state.selectedWardKey) || null;
+  renderWardDossier(selW);
+  renderTeamStats();
+  renderWardList(list);
+  drawMap();
+}
+
+async function openSingleMatch(matchId, jumpToTopMvp = true) {
+  const m = getMatchById(matchId);
+  if (!m) return;
+  stopPlayback();
+  state.scope = String(m.match_id);
+  state.mapMode = "live";
+  state.focusTeam = "all";
+  state.selectedCluster = null;
+
+  const slider = document.getElementById("timeSlider");
+  slider.max = Math.ceil((m.meta?.duration || 2400) / 10) * 10;
+
+  if (jumpToTopMvp) {
+    const topMvp = [...m.wards]
+      .filter(w => w.type === "observer" && w.placed_s != null)
+      .sort((a, b) => (b.spotted_s + (b.led_kills?.length || 0) * 45) - (a.spotted_s + (a.led_kills?.length || 0) * 45))[0];
+    if (topMvp) {
+      state.selectedWardKey = wardKey(topMvp);
+      state.liveTime = Math.max(-85, topMvp.placed_s - 5);
+    } else {
+      state.selectedWardKey = null;
+      state.liveTime = 0;
+    }
+  } else {
+    state.liveTime = 0;
+  }
+  slider.value = String(state.liveTime);
+  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+
+  syncSelectors();
+  syncMapModePills();
+  syncUrl();
+  updateAll();
+  await ensureFullMatch(m.match_id);
+  drawMap();
+}
+
+// Wire Static Controls
+document.getElementById("btnDismissPending").addEventListener("click", () => {
+  document.getElementById("pendingBanner").classList.add("hidden");
+});
+
+document.getElementById("teamSelect").addEventListener("change", e => {
+  state.teamSlug = e.target.value;
+  state.selectedCluster = null;
+  const list = teamFilteredMatches();
+  if (list.length) {
+    openSingleMatch(list[0].match_id, true);
+  } else {
+    state.scope = "all";
+    syncSelectors();
+    syncMapModePills();
+    syncUrl();
+    updateAll();
+  }
+});
+
+document.getElementById("matchSelect").addEventListener("change", e => {
+  const val = e.target.value;
+  if (val === "all") {
+    stopPlayback();
+    state.scope = "all";
+    state.mapMode = "static";
+    state.selectedCluster = null;
+    const teamRec = teamList.find(t => t.slug === state.teamSlug);
+    state.focusTeam = teamRec ? teamRec.name : "all";
+    syncSelectors();
+    syncMapModePills();
+    syncUrl();
+    updateAll();
+  } else {
+    openSingleMatch(val, true);
+  }
+});
+
+document.querySelectorAll("#fogBtns button[data-fog]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.fogMode = btn.dataset.fog;
+    document.querySelectorAll("#fogBtns button[data-fog]").forEach(b => {
+      b.classList.toggle("pill-active", b === btn);
+      b.classList.toggle("pill-idle", b !== btn);
+    });
+    drawMap();
+  });
+});
+
+document.getElementById("btnZoomIn").addEventListener("click", () => setZoom(state.zoom * 1.35));
+document.getElementById("btnZoomOut").addEventListener("click", () => setZoom(state.zoom / 1.35));
+document.getElementById("btnZoomReset").addEventListener("click", () => setZoom(1));
+
+document.querySelectorAll("#cueTabBar button[data-cue]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.activeCue = btn.dataset.cue;
+    state.selectedCluster = null;
+    document.querySelectorAll("#cueTabBar button[data-cue]").forEach(b => {
+      b.classList.toggle("pill-active", b === btn);
+      b.classList.toggle("pill-idle", b !== btn);
+    });
+    if (state.activeCue === "tendencies") {
+      stopPlayback();
+      state.scope = "all"; state.mapMode = "static"; state.wardType = "observer";
+      const teamRec = teamList.find(t => t.slug === state.teamSlug);
+      state.focusTeam = teamRec ? teamRec.name : "all";
+      syncSelectors(); syncMapModePills(); syncWardTypePills(); syncUrl();
+    }
+    updateAll();
+  });
+});
+
+document.querySelectorAll("#mapViewModeBar button[data-mapmode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.mapmode === "live" && state.scope === "all") return;
+    state.mapMode = btn.dataset.mapmode;
+    if (state.mapMode === "static") stopPlayback();
+    syncMapModePills();
+    updateAll();
+  });
+});
+document.querySelectorAll("#wardTypeBar button[data-wtype]").forEach(btn => {
+  btn.addEventListener("click", () => { state.wardType = btn.dataset.wtype; syncWardTypePills(); updateAll(); });
+});
+document.querySelectorAll("#phaseBtns button[data-phase]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.phase = btn.dataset.phase;
+    document.querySelectorAll("#phaseBtns button[data-phase]").forEach(b => {
+      b.classList.toggle("pill-active", b === btn);
+      b.classList.toggle("pill-idle", b !== btn);
+    });
+    updateAll();
+  });
+});
+
+document.getElementById("chkVision").addEventListener("change", e => { state.showVision = e.target.checked; drawMap(); });
+document.getElementById("chkChains").addEventListener("change", e => { state.showChains = e.target.checked; drawMap(); });
+document.getElementById("chkCreeps").addEventListener("change", e => { state.showCreeps = e.target.checked; drawMap(); });
+document.getElementById("chkLandmarks").addEventListener("change", e => { state.showLandmarks = e.target.checked; drawMap(); });
+document.getElementById("chkClusters").addEventListener("change", e => { state.showClusters = e.target.checked; drawMap(); });
+document.getElementById("chkAllDots").addEventListener("change", e => { state.showAllDots = e.target.checked; drawMap(); });
+document.getElementById("searchBox").addEventListener("input", e => { state.search = e.target.value; updateAll(); });
+
+document.getElementById("btnPlay").addEventListener("click", () => state.playing ? stopPlayback() : startPlayback());
+document.getElementById("btnBack5").addEventListener("click", () => {
+  state.liveTime = Math.max(-90, state.liveTime - 5);
+  document.getElementById("timeSlider").value = String(state.liveTime);
+  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+  updateAll();
+});
+document.getElementById("btnFwd5").addEventListener("click", () => {
+  const maxT = Number(document.getElementById("timeSlider").max) || 2400;
+  state.liveTime = Math.min(maxT, state.liveTime + 5);
+  document.getElementById("timeSlider").value = String(state.liveTime);
+  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+  updateAll();
+});
+document.getElementById("speedSelect").addEventListener("change", e => { state.speed = Number(e.target.value); });
+document.getElementById("trailSlider").addEventListener("input", e => {
+  state.trailSec = Number(e.target.value);
+  document.getElementById("trailVal").textContent = `${state.trailSec}s`;
+  drawMap();
+});
+document.getElementById("timeSlider").addEventListener("input", e => {
+  state.liveTime = Number(e.target.value);
+  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+  updateAll();
+});
+
+window.addEventListener("resize", drawMap);
+
+// BOOTSTRAP APP
+(async function initWardingLab() {
+  DL30.initThemeToggle();
+  const bust = String(Math.floor(Date.now() / 60000));
+  try {
+    const [idxData, wIcons, hMini, hPortraits] = await Promise.all([
+      fetch(`./wards_index.json?v=${bust}`).then(r => { if (!r.ok) throw new Error(`wards_index.json HTTP ${r.status}`); return r.json(); }),
+      fetch("./assets/ward_icons.json").then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch("./assets/hero_minimap_icons.json").then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      DL30.loadIcons(),
+      DL30.loadLogos(),
+    ]);
+    INDEX = idxData;
+    WARD_ICONS = wIcons || {};
+    HERO_MINIMAP = hMini || {};
+    HERO_PORTRAITS = hPortraits || {};
+    if (WARD_ICONS.ward_observer) wardImg.observer.src = WARD_ICONS.ward_observer;
+    if (WARD_ICONS.ward_sentry) wardImg.sentry.src = WARD_ICONS.ward_sentry;
+
+    // Static icon buttons & legend
+    document.getElementById("jumpHint").innerHTML = `${ICO.play}<span>Click card &rarr; t&minus;5s replay</span>`;
+    document.getElementById("btnTypeObs").innerHTML = `${wardAvatarHtml("observer")}<span>Obs</span>`;
+    document.getElementById("btnTypeSen").innerHTML = `${wardAvatarHtml("sentry")}<span>Sen</span>`;
+    document.getElementById("legendRow").innerHTML = `
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 2)}Rad</span>
+        <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 3)}Dire</span>
+        <span class="inline-flex items-center gap-1">${wardAvatarHtml("sentry")}Sentry</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-0.5" style="background:#fde047"></span>Spotting hero</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#4ade80"></span><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#fb7185"></span>Creeps</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="border:1.5px solid #c084fc;background:rgba(168,85,247,0.25)"></span>Smoked</span>
+      </div>
+    `;
+
+    // Normalize matches & build team directory
+    const teamMap = new Map();
+    for (const m of (INDEX.matches || [])) {
+      m._rName = m.meta?.radiant_name || "Radiant";
+      m._dName = m.meta?.dire_name || "Dire";
+      m._rSlug = m.meta?.radiant_slug || DL30.slugify(m._rName);
+      m._dSlug = m.meta?.dire_slug || DL30.slugify(m._dName);
+      m._rTag = m.meta?.radiant_tag || m._rName.slice(0, 4).toUpperCase();
+      m._dTag = m.meta?.dire_tag || m._dName.slice(0, 4).toUpperCase();
+      m._shortMatch = `${m._rTag} vs ${m._dTag}`;
+      m._fullLoaded = false;
+      matchById.set(String(m.match_id), m);
+
+      for (const [slug, name, tag] of [[m._rSlug, m._rName, m._rTag], [m._dSlug, m._dName, m._dTag]]) {
+        if (!teamMap.has(slug)) teamMap.set(slug, { slug, name, tag, count: 0 });
+        teamMap.get(slug).count++;
+      }
+      for (const p of (m.players || [])) {
+        if (p.hero && p.hero_short) shortByDisplay[p.hero] = p.hero_short;
+      }
+      for (const w of (m.wards || [])) {
+        w._matchId = m.match_id;
+        w._shortMatch = m._shortMatch;
+        w._sideLetter = w.team === 2 ? "R" : "D";
+        w._placerShort = (w.placer_npc || "").replace("npc_dota_hero_", "") || shortByDisplay[w.placer] || "";
+        w._killerShort = (w.killer_npc || "").replace("npc_dota_hero_", "") || shortByDisplay[w.killer] || "";
+      }
+    }
+    teamList = [...teamMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+    // Populate Team Dropdown
+    const teamSel = document.getElementById("teamSelect");
+    teamSel.innerHTML = [
+      `<option value="all">All Teams (${INDEX.matches.length} maps)</option>`,
+      ...teamList.map(t => `<option value="${esc(t.slug)}">${esc(t.name)} (${t.count}m)</option>`),
+    ].join("");
+
+    // Update live pill
+    const meta = INDEX.meta || {};
+    const pill = document.getElementById("wards-live-pill");
+    if (pill) {
+      pill.textContent = `DL30 Wards • ${meta.total_maps || 0}/${meta.total_dl30_maps || meta.total_maps || 0}m • ${DL30.fmtUpdated(meta.updated_at)}`;
+      pill.title = `${meta.total_maps || 0} of ${meta.total_dl30_maps || 0} DreamLeague S30 maps parsed (${meta.pending_maps || 0} queued for next hourly sync)`;
+    }
+
+    if (!INDEX.matches.length) {
+      document.getElementById("dossierBody").textContent = "No parsed DL30 warding replays yet — auto-syncs hourly.";
+      return;
+    }
+
+    // Resolve URL deep links (?team=<slug>&match=<id>)
+    const qp = DL30.getUrlParams();
+    const reqTeam = qp.get("team");
+    const reqMatch = qp.get("match");
+
+    if (reqTeam && teamMap.has(reqTeam)) {
+      state.teamSlug = reqTeam;
+    } else if (reqTeam) {
+      const b = document.getElementById("pendingBanner");
+      document.getElementById("pendingBannerText").textContent = `No parsed warding replays yet for team "${reqTeam}" — queued for the hourly replay sync. Showing latest parsed DL30 map instead.`;
+      b.classList.remove("hidden");
+    }
+
+    if (reqMatch && matchById.has(reqMatch)) {
+      const target = getMatchById(reqMatch);
+      if (state.teamSlug !== "all" && target._rSlug !== state.teamSlug && target._dSlug !== state.teamSlug) {
+        state.teamSlug = "all";
+      }
+      updateZoomUi();
+      syncWardTypePills();
+      await openSingleMatch(reqMatch, true);
+    } else {
+      if (reqMatch) {
+        const b = document.getElementById("pendingBanner");
+        document.getElementById("pendingBannerText").textContent = `Replay #${reqMatch} is queued for the next hourly ward sync — showing latest parsed map instead.`;
+        b.classList.remove("hidden");
+      }
+      const list = teamFilteredMatches();
+      updateZoomUi();
+      syncWardTypePills();
+      if (list.length) await openSingleMatch(list[0].match_id, true);
+    }
+  } catch (err) {
+    console.error(err);
+    document.getElementById("wards-live-pill").textContent = "Load error";
+    document.getElementById("dossierBody").textContent = `Failed to load warding data: ${err.message}`;
+  }
+})();
+</script>
+</body>
+</html>

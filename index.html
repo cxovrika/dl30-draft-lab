@@ -16,6 +16,7 @@
         <a href="./index.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold">Team Scout</a>
         <a href="./simulator.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Draft Simulator</a>
         <a href="./meta.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Tournament Meta</a>
+        <a href="./wards.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Warding</a>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <div id="dl30-scope-switch" class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--background)] overflow-hidden text-[11px] font-mono" title="Data scope">
@@ -38,7 +39,10 @@
         <select id="team-select" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold text-xs"></select>
         <div id="team-quick-stats" class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--muted-foreground)]"></div>
       </div>
-      <a id="btn-sim-team" href="./simulator.html" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs hover:opacity-90 shrink-0">Draft Simulator →</a>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <a id="btn-wards-team" href="./wards.html" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--primary)] font-semibold text-xs">Warding →</a>
+        <a id="btn-sim-team" href="./simulator.html" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs hover:opacity-90">Draft Simulator →</a>
+      </div>
     </section>
 
     <!-- SUB-TABS -->
@@ -158,6 +162,8 @@
         : `./simulator.html?scope=${sc}&ally=gamerlegion&opp=${encodeURIComponent(t.id)}`;
       document.getElementById('btn-sim-team').href = simHref;
       document.getElementById('btn-sim-team').textContent = t.id === 'gamerlegion' ? 'Draft Simulator →' : `Simulate GL vs ${t.tag} →`;
+      const wardsBtn = document.getElementById('btn-wards-team');
+      if (wardsBtn) wardsBtn.href = `./wards.html?team=${encodeURIComponent(t.id)}`;
 
       const statsEl = document.getElementById('team-quick-stats');
       if (t.games > 0) {
@@ -422,7 +428,10 @@
                 <span class="font-bold">${esc(m.opp)}</span>
                 <span class="font-mono text-[var(--muted-foreground)]">${esc(m.score)} • ${fmtDur(m.dur)} • ${esc(m.side)} • ${m.fp ? '1st Pick' : '2nd Pick'}</span>
               </div>
-              <span class="font-mono text-[11px] text-[var(--muted-foreground)]">${esc(m.date)} • #${m.id}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-mono text-[11px] text-[var(--muted-foreground)]">${esc(m.date)} • #${m.id}</span>
+                ${m.id ? `<a href="./wards.html?match=${encodeURIComponent(m.id)}" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-[10px] font-semibold text-[var(--primary)]">Wards →</a>` : ''}
+              </div>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <div class="space-y-1.5">
