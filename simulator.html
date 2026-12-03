@@ -1289,6 +1289,9 @@
         const { effectiveByHero } = solveRoleAssignments(picks);
         const isActingPick = step && step.side === side && step.t === 'P';
         const isActingBan = step && step.side === side && step.t === 'B';
+        const whoCode = (state.fpSide === side) ? 'F' : 'S';
+        const pickOrders = CM_SEQUENCE.filter(s => s.t === 'P' && s.who === whoCode).map(s => s.o);
+        const banOrders = CM_SEQUENCE.filter(s => s.t === 'B' && s.who === whoCode).map(s => s.o);
 
         document.getElementById(picksElId).innerHTML = [0,1,2,3,4].map(i => {
           const a = picks[i];
@@ -1318,9 +1321,10 @@
                   <span class="absolute bottom-0 right-0 px-1 bg-[var(--warning)] text-[var(--primary-foreground)] font-mono text-xs leading-none">${esc(pBadge)}</span>
                 </div>`;
             }
-            return `<div class="w-16 h-9 sm:w-[76px] sm:h-[42px] rounded border-2 border-dashed border-[var(--success)] bg-[var(--background)] flex items-center justify-center font-mono text-xs text-[var(--success)] shrink-0">P#${steps[activePickOffset].o}</div>`;
+            return `<div class="w-16 h-9 sm:w-[76px] sm:h-[42px] rounded border-2 border-dashed border-[var(--success)] bg-[var(--background)] flex items-center justify-center font-mono text-xs font-bold text-[var(--success)] shrink-0" title="Active Pick #${steps[activePickOffset].o}">#${steps[activePickOffset].o}</div>`;
           }
-          return `<div class="w-16 h-9 sm:w-[76px] sm:h-[42px] rounded border border-[var(--border)]/60 bg-[var(--background)]/60 flex items-center justify-center font-mono text-xs text-[var(--muted-foreground)] opacity-45 shrink-0">P${i+1}</div>`;
+          const pickOrd = pickOrders[i];
+          return `<div class="w-16 h-9 sm:w-[76px] sm:h-[42px] rounded border border-[var(--border)]/60 bg-[var(--background)]/60 flex items-center justify-center font-mono text-xs text-[var(--muted-foreground)] opacity-55 shrink-0" title="Pick #${pickOrd}">#${pickOrd}</div>`;
         }).join('');
 
         document.getElementById(bansElId).innerHTML = [0,1,2,3,4,5,6].map(i => {
@@ -1342,9 +1346,10 @@
                   <span class="absolute top-0 left-0 z-10 px-0.5 bg-black/80 text-white font-mono text-[9px] leading-tight">${pv.o}</span>
                 </div>`;
             }
-            return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border-2 border-dashed border-[var(--error)] bg-[var(--background)] flex items-center justify-center font-mono text-xs text-[var(--error)] shrink-0">B#${steps[activeBanOffset].o}</div>`;
+            return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border-2 border-dashed border-[var(--error)] bg-[var(--background)] flex items-center justify-center font-mono text-[11px] font-bold text-[var(--error)] shrink-0" title="Active Ban #${steps[activeBanOffset].o}">#${steps[activeBanOffset].o}</div>`;
           }
-          return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border border-[var(--border)]/50 bg-[var(--background)]/40 opacity-40 shrink-0"></div>`;
+          const banOrd = banOrders[i];
+          return `<div class="w-10 h-6 sm:w-11 sm:h-6 rounded border border-[var(--border)]/50 bg-[var(--background)]/40 flex items-center justify-center font-mono text-[10px] text-[var(--muted-foreground)] opacity-55 shrink-0" title="Ban #${banOrd}">#${banOrd}</div>`;
         }).join('');
       };
 
