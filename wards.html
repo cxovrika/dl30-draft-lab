@@ -10,7 +10,7 @@
   <style>
     :root {
       --secondary: color-mix(in srgb, var(--border) 48%, var(--card));
-      --card-border: color-mix(in srgb, var(--border) 72%, transparent);
+      --card-border: color-mix(in srgb, var(--border) 68%, transparent);
     }
     canvas { display: block; touch-action: none; }
     .pill-active {
@@ -25,35 +25,42 @@
       border-color: var(--border);
     }
     .pill-idle:hover { border-color: var(--primary); }
-    .cue-card { transition: border-color 120ms ease, transform 120ms ease; }
-    .cue-card:hover { border-color: var(--primary); transform: translateY(-1px); }
-    .cue-selected {
-      border-color: var(--primary) !important;
-      box-shadow: 0 0 0 1px var(--primary);
+    .ward-row {
+      transition: background-color 90ms ease;
+      border-left: 3px solid transparent;
     }
-    .row-selected {
-      background: color-mix(in srgb, var(--primary) 16%, transparent) !important;
+    .ward-row:hover {
+      background: color-mix(in srgb, var(--primary) 9%, transparent);
     }
+    .ward-row-selected {
+      background: color-mix(in srgb, var(--primary) 18%, transparent) !important;
+    }
+    .verdict-good { border-left-color: #22c55e; }
+    .verdict-kill { border-left-color: #f59e0b; }
+    .verdict-bad  { border-left-color: #ef4444; }
+    .verdict-tech { border-left-color: #a855f7; }
+    .verdict-mid  { border-left-color: #64748b; }
     .hero-ico {
-      width: 22px; height: 22px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
+      width: 20px; height: 20px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
       background: var(--background);
     }
     .hero-ico-sm {
-      width: 18px; height: 18px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
+      width: 17px; height: 17px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
       background: var(--background);
     }
     .ward-ico {
-      width: 18px; height: 18px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
+      width: 16px; height: 16px; border-radius: 9999px; object-fit: cover; flex-shrink: 0;
       background: var(--background);
     }
-    .ico { width: 13px; height: 13px; display: inline-block; vertical-align: -2px; flex-shrink: 0; }
-    .ico-sm { width: 11px; height: 11px; display: inline-block; vertical-align: -1.5px; flex-shrink: 0; }
+    .ico { width: 12px; height: 12px; display: inline-block; vertical-align: -1.5px; flex-shrink: 0; }
+    .ico-sm { width: 10px; height: 10px; display: inline-block; vertical-align: -1px; flex-shrink: 0; }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+
   <!-- SHARED DL30 NAVBAR -->
-  <nav class="sticky top-0 z-40 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
-    <div class="max-w-[1440px] mx-auto px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+  <nav class="shrink-0 z-40 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
+    <div class="max-w-[1600px] mx-auto px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-1.5 overflow-x-auto">
         <a href="./index.html" class="font-bold text-[var(--primary)] mr-1.5 whitespace-nowrap tracking-tight">DL30 Draft Lab</a>
         <a href="./index.html" class="px-2.5 py-1 rounded-md border text-xs whitespace-nowrap bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]">Team Scout</a>
@@ -68,130 +75,68 @@
     </div>
   </nav>
 
-  <main class="max-w-[1440px] mx-auto px-3 sm:px-4 py-3 space-y-3 min-w-0">
+  <!-- ZERO-SCROLL COACH WORKSPACE -->
+  <main class="flex-1 min-h-0 max-w-[1600px] w-full mx-auto px-2.5 sm:px-3 py-2 flex flex-col gap-2">
 
-    <!-- PENDING MATCH NOTICE (shown only if deep-linked match isn't parsed yet) -->
-    <div id="pendingBanner" class="hidden bg-[var(--card)] border border-[var(--warning)]/60 rounded-lg px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+    <!-- PENDING MATCH NOTICE -->
+    <div id="pendingBanner" class="hidden shrink-0 bg-[var(--card)] border border-[var(--warning)]/60 rounded-lg px-3 py-1.5 text-xs flex items-center justify-between gap-2">
       <span id="pendingBannerText"></span>
       <button id="btnDismissPending" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-mono">✕</button>
     </div>
 
-    <!-- TOURNAMENT TEAM + MATCH SELECTOR BAR -->
-    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
+    <!-- COMPACT TEAM + MATCH SELECTOR STRIP -->
+    <section class="shrink-0 bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
         <span id="teamLogoSlot" class="inline-flex items-center shrink-0"></span>
-        <select id="teamSelect" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold text-xs max-w-[200px]"></select>
-        <select id="matchSelect" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium text-xs max-w-[340px]"></select>
+        <select id="teamSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold text-xs max-w-[190px]"></select>
+        <select id="matchSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium text-xs max-w-[330px]"></select>
         <div id="focusTeamBar" class="flex flex-wrap items-center gap-1"></div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <span id="scopeMeta" class="font-mono text-[11px] text-[var(--muted-foreground)] hidden xl:inline"></span>
-        <a id="btnScoutTeam" href="./index.html" class="hidden px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-medium text-xs whitespace-nowrap">Team Scout →</a>
+        <a id="btnScoutTeam" href="./index.html" class="hidden px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-medium text-xs whitespace-nowrap">Team Scout →</a>
       </div>
     </section>
 
-    <!-- COACH CUE BAR (Compact 2-line icon-driven value cards) -->
-    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div id="cueTabBar" class="flex flex-wrap items-center gap-1 text-xs">
-          <button data-cue="mvp" class="px-2.5 py-1 rounded-md border font-medium pill-active">MVP Wards</button>
-          <button data-cue="kills" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Led to Kills</button>
-          <button data-cue="dewards" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Fast Dewards</button>
-          <button data-cue="sneaky" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Tree-Cut / Sneaky</button>
-          <button data-cue="gates" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Twin Gates</button>
-          <button data-cue="tendencies" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Hotspots</button>
-          <button data-cue="extras" class="px-2.5 py-1 rounded-md border font-medium pill-idle">Blackouts &amp; Supps</button>
-        </div>
-        <span id="jumpHint" class="text-xs text-[var(--muted-foreground)] inline-flex items-center gap-1"></span>
-      </div>
-      <div id="cueDeck" class="grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs"></div>
-    </section>
+    <!-- MAIN 2-COLUMN COCKPIT (MAP ALWAYS IN VIEW ON LEFT, COMPACT CUES + INSPECTOR ON RIGHT) -->
+    <section class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
 
-    <!-- MAIN SPLIT: ZOOMABLE MAP (Left) + WARD VALUE INSPECTOR & TABLE (Right) -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <!-- LEFT COLUMN: MAP STAGE + INTERACTIVE TIMELINE SCRUBBER -->
+      <div class="lg:col-span-7 flex flex-col gap-1.5 min-h-0 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2">
 
-      <!-- Left: Calibrated Interactive Map -->
-      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5 min-w-0">
-
-        <!-- Map Mode + Ward Type + Toggles -->
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div id="mapViewModeBar" class="flex items-center gap-1">
-            <button data-mapmode="live" id="btnMapLive" class="px-2.5 py-1 rounded-md border font-medium pill-active">Live Replay</button>
-            <button data-mapmode="static" class="px-2.5 py-1 rounded-md border font-medium pill-idle">All Wards Overlay</button>
-          </div>
-          <div id="wardTypeBar" class="flex items-center gap-1">
-            <button data-wtype="all" class="px-2.5 py-1 rounded-md border font-medium pill-active">Both</button>
-            <button data-wtype="observer" id="btnTypeObs" class="px-2.5 py-1 rounded-md border font-medium pill-idle inline-flex items-center gap-1"></button>
-            <button data-wtype="sentry" id="btnTypeSen" class="px-2.5 py-1 rounded-md border font-medium pill-idle inline-flex items-center gap-1"></button>
-          </div>
-          <div class="flex flex-wrap items-center gap-2.5 text-[var(--muted-foreground)]">
-            <label class="flex items-center gap-1 cursor-pointer select-none">
-              <input id="chkVision" type="checkbox" checked class="accent-[var(--primary)]" />
-              <span>Radii</span>
-            </label>
-            <label class="flex items-center gap-1 cursor-pointer select-none">
-              <input id="chkChains" type="checkbox" checked class="accent-[var(--primary)]" />
-              <span>Sight Chains</span>
-            </label>
-            <label class="flex items-center gap-1 cursor-pointer select-none">
-              <input id="chkCreeps" type="checkbox" checked class="accent-[var(--primary)]" />
-              <span>Creeps</span>
-            </label>
-            <label class="flex items-center gap-1 cursor-pointer select-none">
-              <input id="chkLandmarks" type="checkbox" checked class="accent-[var(--primary)]" />
-              <span>Gates</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Live Replay Playback Bar + Fog of War -->
-        <div id="playbackBar" class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-2 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              <button id="btnPlay" class="px-3 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Play</button>
-              <button id="btnBack5" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
-              <button id="btnFwd5" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
-              <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-1.5 py-1 font-mono">
-                <option value="1">1&times;</option>
-                <option value="2" selected>2&times;</option>
-                <option value="4">4&times;</option>
-                <option value="8">8&times;</option>
-              </select>
+        <!-- Single-Row Compact Map Toolbar -->
+        <div class="shrink-0 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div id="mapViewModeBar" class="flex items-center gap-0.5">
+              <button data-mapmode="live" id="btnMapLive" class="px-2 py-0.5 rounded border font-medium pill-active">Live</button>
+              <button data-mapmode="static" class="px-2 py-0.5 rounded border font-medium pill-idle">Overlay</button>
             </div>
-            <div class="flex items-center gap-3">
-              <span id="replayLoadingBadge" class="hidden px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[11px]">Loading replay…</span>
-              <label class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-                <span>Trail</span>
-                <input id="trailSlider" type="range" min="5" max="15" step="1" value="10" class="w-16 accent-[var(--primary)]" />
-                <span id="trailVal" class="font-mono text-[var(--foreground)] w-7">10s</span>
-              </label>
-              <span id="dayNightBadge" class="font-mono text-xs px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)]" title="Day/Night cycle for approximate Fog of War vision radii">☀ Day</span>
-              <span id="liveClock" class="font-mono text-sm font-semibold tabular-nums text-[var(--primary)]">0:00</span>
+            <div id="wardTypeBar" class="flex items-center gap-0.5">
+              <button data-wtype="all" class="px-2 py-0.5 rounded border font-medium pill-active">Both</button>
+              <button data-wtype="observer" id="btnTypeObs" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"></button>
+              <button data-wtype="sentry" id="btnTypeSen" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"></button>
             </div>
-          </div>
-
-          <!-- Fog of War Selector: Both, Rad, Dire, Off -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--card-border)]">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[var(--muted-foreground)] font-medium">Fog of War:</span>
-              <span class="px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-400 font-mono text-[11px] cursor-help" title="Approximate Fog of War — replays do not store a fog grid, so vision is estimated from unit radii (no trees/high-ground occlusion).">Approx &#9432;</span>
-              <div id="fogBtns" class="flex items-center gap-1">
-                <button data-fog="both" class="px-2 py-0.5 rounded border pill-active">Both</button>
-                <button data-fog="2" class="px-2 py-0.5 rounded border pill-idle">Rad</button>
-                <button data-fog="3" class="px-2 py-0.5 rounded border pill-idle">Dire</button>
-                <button data-fog="off" class="px-2 py-0.5 rounded border pill-idle">Off</button>
+            <div id="fogBar" class="flex items-center gap-1">
+              <span class="px-1 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-400 font-mono text-[10px] cursor-help" title="Approximate Fog of War — replays do not store a fog grid, so vision is estimated from unit radii (no trees/high-ground occlusion).">Fog Approx &#9432;</span>
+              <div id="fogBtns" class="flex items-center gap-0.5">
+                <button data-fog="both" class="px-1.5 py-0.5 rounded border pill-active">Both</button>
+                <button data-fog="2" class="px-1.5 py-0.5 rounded border pill-idle">Rad</button>
+                <button data-fog="3" class="px-1.5 py-0.5 rounded border pill-idle">Dire</button>
+                <button data-fog="off" class="px-1.5 py-0.5 rounded border pill-idle">Off</button>
               </div>
             </div>
           </div>
 
-          <div class="space-y-1">
-            <input id="timeSlider" type="range" min="-90" max="2400" step="1" value="0" class="w-full accent-[var(--primary)]" />
-            <canvas id="timelineStrip" class="w-full h-3.5 rounded"></canvas>
+          <div class="flex flex-wrap items-center gap-2 text-[var(--muted-foreground)]">
+            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkVision" type="checkbox" checked class="accent-[var(--primary)]" /><span>Radii</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkChains" type="checkbox" checked class="accent-[var(--primary)]" /><span>Chains</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkCreeps" type="checkbox" checked class="accent-[var(--primary)]" /><span>Creeps</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkLandmarks" type="checkbox" checked class="accent-[var(--primary)]" /><span>Gates</span></label>
           </div>
         </div>
 
-        <!-- Phase Filter + Hotspot / All Dots Controls (Static Overlay Mode) -->
-        <div id="phaseFilterBar" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- Static Overlay Phase Controls (only shown in Overlay mode) -->
+        <div id="phaseFilterBar" class="hidden shrink-0 flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
           <div id="phaseBtns" class="flex flex-wrap items-center gap-1">
             <button data-phase="all" class="px-2 py-0.5 rounded border pill-active">All Phases</button>
             <button data-phase="opening" class="px-2 py-0.5 rounded border pill-idle">&le;0:00</button>
@@ -199,70 +144,108 @@
             <button data-phase="mid" class="px-2 py-0.5 rounded border pill-idle">10&ndash;25m</button>
             <button data-phase="late" class="px-2 py-0.5 rounded border pill-idle">25m+</button>
           </div>
-          <div class="flex items-center gap-3 text-[var(--muted-foreground)]">
-            <label class="flex items-center gap-1 cursor-pointer select-none">
-              <input id="chkClusters" type="checkbox" checked class="accent-[var(--primary)]" />
-              <span>Hotspots</span>
-            </label>
-            <label class="flex items-center gap-1 cursor-pointer select-none">
-              <input id="chkAllDots" type="checkbox" class="accent-[var(--primary)]" />
-              <span>All dots</span>
-            </label>
+          <div class="flex items-center gap-2.5 text-[var(--muted-foreground)]">
+            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkClusters" type="checkbox" checked class="accent-[var(--primary)]" /><span>Hotspots</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkAllDots" type="checkbox" class="accent-[var(--primary)]" /><span>All dots</span></label>
           </div>
         </div>
 
-        <!-- Compact Visual Legend -->
-        <div id="legendRow" class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]"></div>
-
-        <!-- Calibrated Square Map Canvas (Zoomable & Pannable) -->
-        <div id="mapWrap" class="relative w-full aspect-square rounded-lg overflow-hidden border border-[var(--border)] select-none bg-[#0b1120]">
-          <canvas id="mapCanvas" class="w-full h-full cursor-crosshair"></canvas>
-          <div class="absolute top-2 right-2 z-10 flex items-center gap-1 text-xs font-mono">
-            <button id="btnZoomOut" class="w-7 h-7 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)] font-bold" title="Zoom out">&minus;</button>
-            <button id="btnZoomReset" class="px-2 h-7 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)]" title="Reset zoom (or double-click map)">1.0&times;</button>
-            <button id="btnZoomIn" class="w-7 h-7 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)] font-bold" title="Zoom in (or scroll wheel)">+</button>
+        <!-- AUTO-FIT SQUARE MAP STAGE (NEVER OVERFLOWS VIEWPORT) -->
+        <div id="mapStage" class="flex-1 min-h-[320px] lg:min-h-0 flex items-center justify-center relative overflow-hidden">
+          <div id="mapWrap" class="relative rounded-lg overflow-hidden border border-[var(--border)] select-none bg-[#0b1120]" style="width:520px;height:520px;">
+            <canvas id="mapCanvas" class="w-full h-full cursor-crosshair"></canvas>
+            <!-- Floating Zoom Controls -->
+            <div class="absolute top-2 right-2 z-10 flex items-center gap-1 text-[11px] font-mono">
+              <button id="btnZoomOut" class="w-6 h-6 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)] font-bold" title="Zoom out">&minus;</button>
+              <button id="btnZoomReset" class="px-1.5 h-6 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)]" title="Reset zoom (or double-click map)">1.0&times;</button>
+              <button id="btnZoomIn" class="w-6 h-6 rounded border border-[var(--border)] bg-[var(--card)]/90 hover:border-[var(--primary)] font-bold" title="Zoom in (or scroll wheel)">+</button>
+            </div>
+            <!-- Compact Floating Legend -->
+            <div id="legendRow" class="pointer-events-none absolute bottom-1.5 left-1.5 z-10 px-2 py-0.5 rounded bg-[#0b1120]/80 border border-white/10 text-[10px] text-slate-200"></div>
+            <div id="hoverTip" class="pointer-events-none hidden absolute z-20 p-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs shadow-lg min-w-[205px] max-w-[260px]"></div>
           </div>
-          <div id="hoverTip" class="pointer-events-none hidden absolute z-20 p-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs shadow-lg min-w-[210px] max-w-[270px]"></div>
         </div>
+
+        <!-- SLEEK VIDEO-STYLE TIMELINE SCRUBBER DOCK (NO RANGE SLIDERS!) -->
+        <div id="playbackBar" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 space-y-1.5 text-xs">
+          <!-- Interactive Canvas Timeline Track -->
+          <div id="scrubberWrap" class="relative w-full h-6 select-none">
+            <canvas id="timelineScrubber" class="w-full h-full rounded cursor-pointer"></canvas>
+            <div id="scrubTip" class="pointer-events-none hidden absolute -top-6 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--foreground)] shadow whitespace-nowrap">0:00</div>
+          </div>
+          <!-- Transport Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1">
+              <button id="btnPlay" class="px-2.5 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Play</button>
+              <button id="btnBack5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
+              <button id="btnFwd5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
+              <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Playback speed">
+                <option value="1">1&times;</option>
+                <option value="2" selected>2&times;</option>
+                <option value="4">4&times;</option>
+                <option value="8">8&times;</option>
+              </select>
+              <select id="trailSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Hero movement trail length">
+                <option value="5">Trail 5s</option>
+                <option value="10" selected>Trail 10s</option>
+                <option value="15">Trail 15s</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="replayLoadingBadge" class="hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[10px]">Loading replay…</span>
+              <span id="dayNightBadge" class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)]">☀ Day</span>
+              <span class="font-mono text-xs font-semibold tabular-nums">
+                <span id="liveClock" class="text-[var(--primary)]">0:00</span><span id="liveDur" class="text-[var(--muted-foreground)] font-normal"> / 40:00</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
       </div>
 
-      <!-- Right: Visual Ward Value Inspector + Compact Team Bars + Scannable List -->
-      <div class="lg:col-span-5 space-y-3 min-w-0">
+      <!-- RIGHT COLUMN: TEAM STRIP + WARD VALUE INSPECTOR + COMPACT 1-LINE CUE/WARD LIST -->
+      <div class="lg:col-span-5 flex flex-col gap-2 min-h-0">
 
-        <!-- Ward Value Inspector -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5 text-xs">
+        <!-- Compact Team Summary Strip -->
+        <div id="teamStatsBox" class="shrink-0 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 text-xs"></div>
+
+        <!-- Compact Selected Ward Value Inspector -->
+        <div class="shrink-0 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-2 text-xs">
           <div class="flex items-center justify-between gap-2">
-            <h2 id="dossierHeading" class="font-semibold text-sm">Ward Value</h2>
-            <button id="btnJumpWard" class="hidden px-2.5 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium inline-flex items-center gap-1"></button>
+            <h2 id="dossierHeading" class="font-semibold text-xs uppercase tracking-wide text-[var(--muted-foreground)]">Ward Value</h2>
+            <button id="btnJumpWard" class="hidden px-2 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] inline-flex items-center gap-1"></button>
           </div>
           <div id="dossierBody" class="text-[var(--muted-foreground)]">
             Loading DreamLeague S30 warding data…
           </div>
         </div>
 
-        <!-- Team Visual Comparison Strip -->
-        <div id="teamStatsBox" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs"></div>
-
-        <!-- Scannable Ward List -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-          <div class="flex items-center justify-between px-3 py-2 border-b border-[var(--border)] text-xs">
-            <span id="listTitle" class="font-semibold">Wards</span>
-            <input id="searchBox" type="text" placeholder="Search hero / player..." class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-0.5 text-xs w-40 focus:outline-none focus:border-[var(--primary)]" />
+        <!-- Unified Cues & Ward List (internal scroll only — zero page scroll!) -->
+        <div class="flex-1 min-h-[280px] lg:min-h-0 flex flex-col bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="shrink-0 px-2 py-1.5 border-b border-[var(--border)] space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <div id="cueTabBar" class="flex flex-wrap items-center gap-1 text-[11px]">
+                <button data-cue="mvp" class="px-2 py-0.5 rounded border font-medium pill-active">MVP</button>
+                <button data-cue="kills" class="px-2 py-0.5 rounded border font-medium pill-idle">Kills</button>
+                <button data-cue="dewards" class="px-2 py-0.5 rounded border font-medium pill-idle">Dewards</button>
+                <button data-cue="sneaky" class="px-2 py-0.5 rounded border font-medium pill-idle">Sneaky</button>
+                <button data-cue="gates" class="px-2 py-0.5 rounded border font-medium pill-idle">Gates</button>
+                <button data-cue="tendencies" class="px-2 py-0.5 rounded border font-medium pill-idle">Hotspots</button>
+                <button data-cue="extras" class="px-2 py-0.5 rounded border font-medium pill-idle">Supps</button>
+                <button data-cue="all" class="px-2 py-0.5 rounded border font-medium pill-idle">All</button>
+              </div>
+              <input id="searchBox" type="text" placeholder="Filter hero/player…" class="hidden bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-0.5 text-[11px] w-32 focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+            <div id="cueSubHint" class="flex items-center justify-between text-[10px] text-[var(--muted-foreground)]">
+              <span>Click any row to replay placement @ t&minus;5s (Space = play/pause, &larr;/&rarr; = &plusmn;5s)</span>
+              <span class="inline-flex items-center gap-2 font-mono">
+                <span style="color:#22c55e">&#9646; High value</span>
+                <span style="color:#f59e0b">&#9646; Kill</span>
+                <span style="color:#ef4444">&#9646; Dewarded</span>
+              </span>
+            </div>
           </div>
-          <div class="max-h-[380px] overflow-y-auto">
-            <table class="w-full text-xs border-collapse">
-              <thead class="sticky top-0 bg-[var(--card)] border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
-                <tr>
-                  <th class="py-1.5 px-2">Ward</th>
-                  <th class="py-1.5 px-2">Placer</th>
-                  <th class="py-1.5 px-2">Lifespan</th>
-                  <th class="py-1.5 px-2 text-right">Shown</th>
-                  <th class="py-1.5 px-2 text-right">Tags</th>
-                </tr>
-              </thead>
-              <tbody id="wardTableBody" class="divide-y divide-[var(--card-border)]"></tbody>
-            </table>
-          </div>
+          <div id="cueDeck" class="flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--card-border)] text-xs"></div>
         </div>
 
       </div>
@@ -274,12 +257,10 @@ const MAP_XMIN = 7487, MAP_XMAX = 25809;
 const MAP_YMIN = 7693, MAP_YMAX = 26015;
 const WORLD_SPAN = MAP_XMAX - MAP_XMIN;
 
-// Crisp minimal inline SVG icon library
 const ICO = {
   eye: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
   clock: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
   sword: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></svg>`,
-  // Crisp slashed-eye icon for dewards ("vision killed")
   skull: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.6 3.7"/><path d="M6.6 6.6A17.8 17.8 0 0 0 2 12s3.5 8 10 8a10 10 0 0 0 5.4-1.6"/><path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
   gate: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5"/></svg>`,
   smoke: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 17h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.8 6.5 4 4 0 0 0 6.5 17Z"/></svg>`,
@@ -292,7 +273,6 @@ const ICO = {
   users: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 5 1.8 5 5"/></svg>`,
 };
 
-// Runtime Data & Caches
 let INDEX = null;
 let WARD_ICONS = {};
 let HERO_MINIMAP = {};
@@ -301,7 +281,7 @@ const heroImgCache = {};
 const shortByDisplay = {};
 const fullMatchPromises = new Map();
 const matchById = new Map();
-let teamList = []; // [{ slug, name, tag, count }]
+let teamList = [];
 
 const mapImg = new Image();
 let mapLoaded = false;
@@ -313,12 +293,12 @@ wardImg.observer.onload = () => drawMap();
 wardImg.sentry.onload = () => drawMap();
 
 const state = {
-  teamSlug: "all",       // "all" or canonical team slug
-  scope: "all",          // "all" (within teamSlug) or String(match_id)
-  focusTeam: "all",      // "all" or canonical team name (sub-filter inside scope)
+  teamSlug: "all",
+  scope: "all",
+  focusTeam: "all",
   activeCue: "mvp",
-  mapMode: "live",       // "live" | "static"
-  wardType: "all",       // "all" (Both) | "observer" | "sentry"
+  mapMode: "live",
+  wardType: "all",
   phase: "all",
   search: "",
   showVision: true,
@@ -327,9 +307,10 @@ const state = {
   showLandmarks: true,
   showClusters: true,
   showAllDots: false,
-  fogMode: "both",       // "both" | "2" | "3" | "off"
+  fogMode: "both",
   trailSec: 10,
   liveTime: 0,
+  maxTime: 2400,
   playing: false,
   speed: 2,
   zoom: 1,
@@ -351,7 +332,6 @@ function teamFilteredMatches() {
   if (state.teamSlug === "all") return INDEX.matches;
   return INDEX.matches.filter(m => m._rSlug === state.teamSlug || m._dSlug === state.teamSlug);
 }
-
 function activeMatches() {
   if (!INDEX) return [];
   if (state.scope === "all") return teamFilteredMatches();
@@ -365,10 +345,15 @@ function fmtSec(sec) {
   const s = Math.abs(Math.round(sec));
   return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+function fmtCompactDur(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60), r = s % 60;
+  return r ? `${m}m ${r}s` : `${m}m`;
+}
 function fmtDateShort(unix) {
   if (!unix) return "";
-  const d = new Date(unix * 1000);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return new Date(unix * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 function worldToNorm(x, y) {
   return [(x - MAP_XMIN) / WORLD_SPAN, 1.0 - (y - MAP_YMIN) / WORLD_SPAN];
@@ -406,14 +391,11 @@ function getHeroCanvasImg(shortName, displayName = "") {
   }
   return heroImgCache[key];
 }
-
 function heroAvatarHtml(shortName, team = 0, cls = "hero-ico", displayName = "") {
   const src = getHeroIconSrc(shortName, displayName);
   const border = team === 2 ? "#34d399" : (team === 3 ? "#f87171" : "var(--border)");
-  if (src) {
-    return `<img src="${src}" class="${cls}" style="border:1.5px solid ${border}" alt="${esc(displayName || shortName)}" title="${esc(displayName || shortName)}" />`;
-  }
-  return `<span class="${cls} inline-flex items-center justify-center font-mono text-[10px] bg-[var(--secondary)]" style="border:1.5px solid ${border}">${esc((shortName || displayName || "?").slice(0, 2).toUpperCase())}</span>`;
+  if (src) return `<img src="${src}" class="${cls}" style="border:1.5px solid ${border}" alt="${esc(displayName || shortName)}" title="${esc(displayName || shortName)}" />`;
+  return `<span class="${cls} inline-flex items-center justify-center font-mono text-[9px] bg-[var(--secondary)]" style="border:1.5px solid ${border}">${esc((shortName || displayName || "?").slice(0, 2).toUpperCase())}</span>`;
 }
 function wardAvatarHtml(type, team = 0) {
   const src = type === "observer" ? WARD_ICONS.ward_observer : WARD_ICONS.ward_sentry;
@@ -430,7 +412,7 @@ function lifeBarColor(w) {
   if (pct >= 0.35) return "#f59e0b";
   return "#f87171";
 }
-function lifeBarHtml(w, compact = false) {
+function lifeBarHtml(w) {
   const maxL = w.type === "observer" ? 360 : 420;
   const pct = Math.max(4, Math.min(100, Math.round(100 * (w.life_s || 0) / maxL)));
   const col = lifeBarColor(w);
@@ -438,25 +420,113 @@ function lifeBarHtml(w, compact = false) {
     ? `<span style="color:#f87171" title="Dewarded">${ICO.skull}</span>`
     : `<span style="color:#22c55e" title="Full duration">✓</span>`;
   return `
-    <div class="flex items-center gap-1.5 ${compact ? "w-24" : "w-full"}">
+    <div class="flex items-center gap-1.5 w-full">
       <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background:color-mix(in srgb, var(--border) 65%, transparent)">
         <div class="h-full rounded-full" style="width:${pct}%;background:${col}"></div>
       </div>
-      <span class="font-mono text-[11px] tabular-nums shrink-0">${Math.round(w.life_s || 0)}s</span>
+      <span class="font-mono text-[11px] tabular-nums shrink-0">${fmtCompactDur(w.life_s)}</span>
       ${endTag}
     </div>
   `;
 }
 
+// Concise plain-English "WHY good / WHY bad" badge for ultra-scannable 1-line rows!
+function shortDewardReason(w) {
+  const rs = w.deward_reasons || [];
+  if (rs.some(r => r.includes("Placer seen")) || w.placer_visible === "visible") return "Seen placing";
+  if (rs.some(r => r.includes("Pre-sentried"))) return "Pre-sentried gate";
+  if (rs.some(r => r.includes("existing enemy sentry"))) return "Into enemy sentry";
+  if (rs.some(r => r.includes("Fast counter-sentry"))) return "Counter-sentried";
+  if (rs.some(r => r.includes("cliff")) || w.elevation === "cliff") return "Cliff spot";
+  return "Instant deward";
+}
+
+function wardVerdict(w, mode = "auto") {
+  const kills = (w.led_kills || []).length;
+  const spotS = w.spotted_s || 0;
+  const lifeS = Math.round(w.life_s || 0);
+  const full = w.outcome !== "killed";
+
+  if (mode === "dewards" || (w.type === "observer" && w.outcome === "killed" && lifeS <= 45)) {
+    return {
+      stripe: "verdict-bad",
+      html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(239,68,68,0.14);color:#f87171">${ICO.skull}${lifeS}s · ${esc(shortDewardReason(w))}</span>`,
+    };
+  }
+  if (mode === "kills" && kills > 0) {
+    const k = w.led_kills[0];
+    return {
+      stripe: "verdict-kill",
+      html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(245,158,11,0.16);color:#fbbf24">${ICO.sword}${heroAvatarHtml(shortByDisplay[k.victim] || "", w.team === 2 ? 3 : 2, "hero-ico-sm", k.victim)} ${esc(k.victim)} (${Math.round(k.spot_to_kill_s)}s)</span>`,
+    };
+  }
+  if (mode === "sneaky") {
+    if (w.tree_cut) {
+      const it = w.tree_cut.item === "quelling_blade" ? "QB cut" : "Tango cut";
+      return {
+        stripe: "verdict-tech",
+        html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(163,230,53,0.14);color:#a3e635">${ICO.axe}${it} · ${ICO.eye}${fmtCompactDur(spotS)}</span>`,
+      };
+    }
+    return {
+      stripe: "verdict-good",
+      html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(34,197,94,0.14);color:#4ade80">${ICO.stealth}Hidden · ${ICO.eye}${fmtCompactDur(spotS)}</span>`,
+    };
+  }
+  if (mode === "gates") {
+    const g = w.near_gate === "top_gate" ? "Top Gate" : "Bot Gate";
+    return {
+      stripe: "verdict-tech",
+      html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(168,85,247,0.15);color:#c084fc">${ICO.gate}${g} · ${ICO.eye}${fmtCompactDur(spotS)}</span>`,
+    };
+  }
+  if (w.type === "sentry") {
+    const dw = (w.dewarded_obs_indices || []).length;
+    if (dw > 0) {
+      return {
+        stripe: "verdict-good",
+        html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(56,189,248,0.15);color:#38bdf8">${ICO.skull}Found ${dw} obs</span>`,
+      };
+    }
+    return {
+      stripe: "verdict-mid",
+      html: `<span class="font-mono text-[10px] text-[var(--muted-foreground)]">${w.near_gate ? "Gate sentry" : "Vision check"}</span>`,
+    };
+  }
+  // Observer MVP / general verdict
+  if (kills > 0) {
+    return {
+      stripe: "verdict-kill",
+      html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(245,158,11,0.16);color:#fbbf24">${ICO.sword}${kills}k · ${ICO.eye}${fmtCompactDur(spotS)}</span>`,
+    };
+  }
+  if (spotS >= 60 || (full && spotS >= 30)) {
+    return {
+      stripe: "verdict-good",
+      html: `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background:rgba(34,197,94,0.14);color:#4ade80">${ICO.eye}${fmtCompactDur(spotS)} seen${full ? " · Full" : ""}</span>`,
+    };
+  }
+  if (spotS > 0) {
+    return {
+      stripe: "verdict-mid",
+      html: `<span class="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--muted-foreground)]">${ICO.eye}${fmtCompactDur(spotS)} seen</span>`,
+    };
+  }
+  return {
+    stripe: w.outcome === "killed" ? "verdict-bad" : "verdict-mid",
+    html: `<span class="font-mono text-[10px] text-[var(--muted-foreground)]">0s seen${w.outcome === "killed" ? " · Dewarded" : ""}</span>`,
+  };
+}
+
 function tagChipsHtml(w, maxTags = 3) {
   const chips = [];
-  if ((w.led_kills || []).length) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#fbbf24" title="Spotted enemy before kill">${ICO.sword}${w.led_kills.length}</span>`);
-  if (w.tree_cut) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#a3e635" title="Tree cut within ≤600u & ±4s">${ICO.axe}${w.tree_cut.item === "quelling_blade" ? "QB" : "Tango"}</span>`);
-  if (w.near_gate) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#c084fc" title="Twin Gate">${ICO.gate}${w.near_gate === "top_gate" ? "Top" : "Bot"}</span>`);
-  if (w.smoked) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#c084fc" title="Smoked">${ICO.smoke}</span>`);
-  if (w.elevation === "cliff") chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" title="Ward cliff">${ICO.cliff}</span>`);
-  else if (isSneakyTech(w)) chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#34d399" title="Sneaky non-cliff">${ICO.stealth}</span>`);
-  if (w.placer_visible === "visible") chips.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)]" style="color:#f87171" title="Placer was seen by enemy">${ICO.alert}Seen</span>`);
+  if ((w.led_kills || []).length) chips.push(`<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--secondary)] text-[10px]" style="color:#fbbf24" title="Spotted enemy before kill">${ICO.sword}${w.led_kills.length}</span>`);
+  if (w.tree_cut) chips.push(`<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--secondary)] text-[10px]" style="color:#a3e635" title="Tree cut within ≤600u & ±4s">${ICO.axe}${w.tree_cut.item === "quelling_blade" ? "QB" : "Tango"}</span>`);
+  if (w.near_gate) chips.push(`<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--secondary)] text-[10px]" style="color:#c084fc">${ICO.gate}${w.near_gate === "top_gate" ? "Top" : "Bot"}</span>`);
+  if (w.smoked) chips.push(`<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--secondary)] text-[10px]" style="color:#c084fc" title="Smoked">${ICO.smoke}</span>`);
+  if (w.elevation === "cliff") chips.push(`<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--secondary)] text-[10px]" title="Ward cliff">${ICO.cliff}</span>`);
+  else if (isSneakyTech(w)) chips.push(`<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--secondary)] text-[10px]" style="color:#34d399" title="Sneaky non-cliff">${ICO.stealth}</span>`);
+  if (w.placer_visible === "visible") chips.push(`<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-[var(--secondary)] text-[10px]" style="color:#f87171" title="Placer seen">${ICO.alert}Seen</span>`);
   return chips.slice(0, maxTags).join("");
 }
 
@@ -543,7 +613,7 @@ function filteredMapWards() {
   });
 }
 
-// On-Demand Full Match Loader (trajectories, lane creeps, towers, kills, spot_pings)
+// On-Demand Full Match Loader
 async function ensureFullMatch(matchId) {
   const idStr = String(matchId);
   const m = getMatchById(idStr);
@@ -564,7 +634,6 @@ async function ensureFullMatch(matchId) {
       m.towers = full.towers || [];
       m.kills = full.kills || [];
       m.landmarks = full.landmarks || m.landmarks;
-      // Attach spot_pings back onto each indexed ward
       const pingsByIdx = new Map((full.wards || []).map(w => [w.idx, w.spot_pings || []]));
       for (const w of m.wards) w.spot_pings = pingsByIdx.get(w.idx) || [];
       m._fullLoaded = true;
@@ -584,19 +653,23 @@ async function ensureFullMatch(matchId) {
   return prom;
 }
 
+function setLiveTime(sec) {
+  state.liveTime = Math.max(-90, Math.min(state.maxTime, sec));
+  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+  drawMap();
+}
+
 async function jumpToWardReplay(w, customTime = null, autoPlay = true) {
   state.scope = String(w._matchId);
   state.mapMode = "live";
   state.selectedCluster = null;
   state.selectedWardKey = wardKey(w);
   const m = getMatchById(w._matchId);
-  const dur = m?.meta?.duration || 2400;
-  const slider = document.getElementById("timeSlider");
-  slider.max = Math.ceil(dur / 10) * 10;
+  state.maxTime = Math.ceil((m?.meta?.duration || 2400) / 10) * 10;
+  document.getElementById("liveDur").textContent = ` / ${fmtSec(m?.meta?.duration || state.maxTime)}`;
 
   const targetT = customTime != null ? customTime : Math.max(-85, (w.placed_s ?? 0) - 5);
   state.liveTime = targetT;
-  slider.value = String(targetT);
   document.getElementById("liveClock").textContent = fmtSec(targetT);
 
   if (state.wardType !== "all" && state.wardType !== w.type) {
@@ -618,11 +691,9 @@ async function jumpToGameTime(matchId, startSec) {
   state.mapMode = "live";
   state.selectedCluster = null;
   const m = getMatchById(matchId);
-  const dur = m?.meta?.duration || 2400;
-  const slider = document.getElementById("timeSlider");
-  slider.max = Math.ceil(dur / 10) * 10;
+  state.maxTime = Math.ceil((m?.meta?.duration || 2400) / 10) * 10;
+  document.getElementById("liveDur").textContent = ` / ${fmtSec(m?.meta?.duration || state.maxTime)}`;
   state.liveTime = startSec;
-  slider.value = String(startSec);
   document.getElementById("liveClock").textContent = fmtSec(startSec);
   syncSelectors();
   syncMapModePills();
@@ -632,34 +703,24 @@ async function jumpToGameTime(matchId, startSec) {
   if (state.scope === String(matchId)) startPlayback();
 }
 
-// Compact 2-Line Coach Cue Card
-function renderVisualCard(w, badgeHtml) {
-  const sel = state.selectedWardKey === wardKey(w) ? "cue-selected" : "";
+// ULTRA-COMPACT 1-LINE WARD ROW WITH CLEAR "WHY GOOD / WHY BAD" VERDICT
+function renderCompactWardRow(w, mode = "auto") {
+  const sel = state.selectedWardKey === wardKey(w) ? "ward-row-selected" : "";
   const col = w.team === 2 ? "#34d399" : "#f87171";
-  const maxL = w.type === "observer" ? 360 : 420;
-  const pct = Math.max(5, Math.min(100, Math.round(100 * (w.life_s || 0) / maxL)));
-  const barCol = lifeBarColor(w);
-  const endIco = w.outcome === "killed" ? `<span style="color:#f87171">${ICO.skull}</span>` : `<span style="color:#22c55e">✓</span>`;
+  const v = wardVerdict(w, mode);
+  const endIco = w.outcome === "killed" ? `<span style="color:#f87171" title="Dewarded">${ICO.skull}</span>` : `<span style="color:#22c55e" title="Survived">✓</span>`;
+  const showMatchPrefix = state.scope === "all";
   return `
-    <div class="cue-card cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 space-y-1 ${sel}" data-jump-ward="${wardKey(w)}" title="${esc(w.player_name)} (${esc(w.team_name)}) — ${esc(w._shortMatch)} @ ${w.placed_str}">
-      <div class="flex items-center justify-between gap-1">
-        <div class="flex items-center gap-1 min-w-0">
-          ${wardAvatarHtml(w.type, w.team)}
-          ${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}
-          <span class="font-semibold truncate" style="color:${col}">${esc(w.player_name)}</span>
-          <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${w.placed_str}</span>
-        </div>
-        <div class="shrink-0">${badgeHtml}</div>
+    <div class="ward-row ${v.stripe} ${sel} cursor-pointer px-2 py-1.5 flex items-center justify-between gap-2" data-jump-ward="${wardKey(w)}" title="${esc(w.player_name)} (${esc(w.team_name)}) · ${esc(w._shortMatch)} @ ${w.placed_str}">
+      <div class="flex items-center gap-1.5 min-w-0">
+        ${wardAvatarHtml(w.type, w.team)}
+        ${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}
+        <span class="font-semibold truncate text-[11px]" style="color:${col}">${esc(w.player_name)}</span>
+        <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${showMatchPrefix ? `${esc(w._shortMatch)} · ` : ""}${w.placed_str}</span>
       </div>
-      <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1 flex-1 min-w-0">
-          <div class="flex-1 h-1 rounded-full overflow-hidden" style="background:color-mix(in srgb, var(--border) 65%, transparent)">
-            <div class="h-full rounded-full" style="width:${pct}%;background:${barCol}"></div>
-          </div>
-          <span class="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)] shrink-0">${Math.round(w.life_s || 0)}s</span>
-          ${endIco}
-        </div>
-        <span class="inline-flex items-center gap-0.5 text-[11px] shrink-0">${tagChipsHtml(w, 2)}</span>
+      <div class="flex items-center gap-2 shrink-0">
+        ${v.html}
+        <span class="font-mono text-[10px] text-[var(--muted-foreground)] tabular-nums inline-flex items-center gap-0.5 w-12 justify-end">${fmtCompactDur(w.life_s)}${endIco}</span>
       </div>
     </div>
   `;
@@ -667,21 +728,25 @@ function renderVisualCard(w, badgeHtml) {
 
 function renderCueDeck() {
   const deck = document.getElementById("cueDeck");
+  const searchBox = document.getElementById("searchBox");
+  searchBox.classList.toggle("hidden", state.activeCue !== "all");
+
   const wards = scopeWards();
   const obs = wards.filter(w => w.type === "observer");
 
   const mvpList = [...obs]
-    .sort((a, b) => (b.spotted_s + (b.led_kills?.length || 0) * 45) - (a.spotted_s + (a.led_kills?.length || 0) * 45))
-    .slice(0, 8);
+    .sort((a, b) => ((b.spotted_s || 0) + (b.led_kills?.length || 0) * 45) - ((a.spotted_s || 0) + (a.led_kills?.length || 0) * 45))
+    .slice(0, 20);
   const killList = obs.filter(w => (w.led_kills || []).length > 0)
-    .sort((a, b) => b.led_kills.length - a.led_kills.length || b.spotted_s - a.spotted_s);
+    .sort((a, b) => b.led_kills.length - a.led_kills.length || (b.spotted_s || 0) - (a.spotted_s || 0));
   const fastDewards = obs.filter(w => w.outcome === "killed" && (w.life_s ?? 999) <= 45)
     .sort((a, b) => (a.life_s ?? 999) - (b.life_s ?? 999));
   const sneakyList = obs.filter(w => isSneakyTech(w))
-    .sort((a, b) => (b.tree_cut ? 1 : 0) - (a.tree_cut ? 1 : 0) || b.spotted_s - a.spotted_s);
+    .sort((a, b) => (b.tree_cut ? 1 : 0) - (a.tree_cut ? 1 : 0) || (b.spotted_s || 0) - (a.spotted_s || 0));
   const gateList = wards.filter(w => w.near_gate)
     .sort((a, b) => (b.spotted_s || 0) - (a.spotted_s || 0));
   const hotspots = computeHotspots(wards);
+  const allFiltered = filteredMapWards();
 
   const tabCounts = {
     mvp: mvpList.length,
@@ -690,6 +755,7 @@ function renderCueDeck() {
     sneaky: sneakyList.length,
     gates: gateList.filter(w => w.type === "observer").length,
     tendencies: hotspots.length,
+    all: allFiltered.length,
   };
   document.querySelectorAll("#cueTabBar button[data-cue]").forEach(btn => {
     const k = btn.dataset.cue;
@@ -699,75 +765,60 @@ function renderCueDeck() {
   });
 
   if (state.activeCue === "mvp") {
-    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
-    deck.innerHTML = mvpList.length ? mvpList.map(w => renderVisualCard(
-      w,
-      `<span class="font-mono font-semibold inline-flex items-center gap-1" style="color:#fbbf24">${ICO.eye}${w.spotted_s}s</span>`
-    )).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No observer wards in current filter.</div>`;
+    deck.innerHTML = mvpList.length
+      ? mvpList.map(w => renderCompactWardRow(w, "mvp")).join("")
+      : `<div class="p-4 text-center text-[var(--muted-foreground)]">No observer wards in current filter.</div>`;
   }
   else if (state.activeCue === "kills") {
-    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
-    deck.innerHTML = killList.length ? killList.slice(0, 8).map(w => {
-      const k = w.led_kills[0];
-      return renderVisualCard(
-        w,
-        `<span class="font-mono font-semibold inline-flex items-center gap-1" style="color:#fbbf24">${ICO.sword}${heroAvatarHtml(shortByDisplay[k.victim] || "", w.team === 2 ? 3 : 2, "hero-ico-sm", k.victim)}</span>`
-      );
-    }).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No kill-leading observer wards in view.</div>`;
+    deck.innerHTML = killList.length
+      ? killList.map(w => renderCompactWardRow(w, "kills")).join("")
+      : `<div class="p-4 text-center text-[var(--muted-foreground)]">No kill-leading observer wards in view.</div>`;
   }
   else if (state.activeCue === "dewards") {
-    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
-    deck.innerHTML = fastDewards.length ? fastDewards.slice(0, 8).map(w => renderVisualCard(
-      w,
-      `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#f87171">${ICO.skull}${Math.round(w.life_s || 0)}s</span>`
-    )).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No instant dewards (&le;45s) in view.</div>`;
+    deck.innerHTML = fastDewards.length
+      ? fastDewards.map(w => renderCompactWardRow(w, "dewards")).join("")
+      : `<div class="p-4 text-center text-[var(--muted-foreground)]">No instant dewards (&le;45s) in view.</div>`;
   }
   else if (state.activeCue === "sneaky") {
-    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
-    deck.innerHTML = sneakyList.length ? sneakyList.slice(0, 8).map(w => {
-      const b = w.tree_cut
-        ? `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#a3e635">${ICO.axe}${w.tree_cut.item === "quelling_blade" ? "QB" : "Tango"}</span>`
-        : `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#34d399">${ICO.stealth}${w.spotted_s}s</span>`;
-      return renderVisualCard(w, b);
-    }).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">No tree-cut or sneaky wards in view.</div>`;
+    deck.innerHTML = sneakyList.length
+      ? sneakyList.map(w => renderCompactWardRow(w, "sneaky")).join("")
+      : `<div class="p-4 text-center text-[var(--muted-foreground)]">No tree-cut or sneaky wards in view.</div>`;
   }
   else if (state.activeCue === "gates") {
     const topObs = gateList.filter(w => w.near_gate === "top_gate" && w.type === "observer");
     const botObs = gateList.filter(w => w.near_gate === "bottom_gate" && w.type === "observer");
     const topSen = gateList.filter(w => w.near_gate === "top_gate" && w.type === "sentry");
     const botSen = gateList.filter(w => w.near_gate === "bottom_gate" && w.type === "sentry");
-    const bar = `
-      <div class="col-span-full flex flex-wrap items-center gap-4 px-2 py-1 rounded border border-[var(--card-border)] bg-[var(--background)] font-mono">
+    const summary = `
+      <div class="px-2.5 py-1.5 bg-[var(--background)] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
         <span class="inline-flex items-center gap-1"><span style="color:#c084fc">${ICO.gate}</span><strong>Top:</strong> ${wardAvatarHtml("observer")}${topObs.length} (${topObs.filter(w => w.outcome === "killed").length}${ICO.skull}) ${wardAvatarHtml("sentry")}${topSen.length}</span>
         <span class="inline-flex items-center gap-1"><span style="color:#c084fc">${ICO.gate}</span><strong>Bot:</strong> ${wardAvatarHtml("observer")}${botObs.length} (${botObs.filter(w => w.outcome === "killed").length}${ICO.skull}) ${wardAvatarHtml("sentry")}${botSen.length}</span>
       </div>
     `;
-    const gateObs = gateList.filter(w => w.type === "observer").slice(0, 8);
-    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
-    deck.innerHTML = bar + gateObs.map(w => renderVisualCard(
-      w,
-      `<span class="font-mono font-semibold inline-flex items-center gap-0.5" style="color:#fbbf24">${ICO.eye}${w.spotted_s}s</span>`
-    )).join("");
+    const gateObs = gateList.filter(w => w.type === "observer");
+    deck.innerHTML = summary + (gateObs.length ? gateObs.map(w => renderCompactWardRow(w, "gates")).join("") : `<div class="p-4 text-center text-[var(--muted-foreground)]">No Twin Gate obs in view.</div>`);
   }
   else if (state.activeCue === "tendencies") {
-    deck.className = "grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs";
-    deck.innerHTML = hotspots.length ? hotspots.slice(0, 8).map(c => {
+    deck.innerHTML = hotspots.length ? hotspots.slice(0, 25).map(c => {
       const col = c.sideLetter === "R" ? "#34d399" : "#f87171";
-      const sel = state.selectedCluster?.id === c.id ? "cue-selected" : "";
+      const sel = state.selectedCluster?.id === c.id ? "ward-row-selected" : "";
+      const survPct = 100 - c.dewardPct;
+      const stripe = survPct >= 60 ? "verdict-good" : (survPct <= 35 ? "verdict-bad" : "verdict-kill");
       return `
-        <div class="cue-card cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1.5 space-y-1 ${sel}" data-cluster-id="${esc(c.id)}">
-          <div class="flex items-center justify-between gap-1">
-            <span class="font-semibold truncate" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
-            <span class="font-mono font-semibold shrink-0" style="color:#fbbf24">&times;${c.count} · ${phaseLabel(c.phase)}</span>
+        <div class="ward-row ${stripe} ${sel} cursor-pointer px-2.5 py-1.5 flex items-center justify-between gap-2" data-cluster-id="${esc(c.id)}">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-mono font-bold text-[11px] shrink-0" style="color:#fbbf24">&times;${c.count}</span>
+            <span class="font-semibold truncate text-[11px]" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
+            <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${phaseLabel(c.phase)} · ${c.distinctGames}g</span>
           </div>
-          <div class="flex items-center justify-between font-mono text-[var(--muted-foreground)]">
-            <span class="inline-flex items-center gap-0.5">${ICO.clock}${c.avgLife}s</span>
-            <span class="inline-flex items-center gap-0.5" style="color:#fbbf24">${ICO.eye}${c.avgSpot}s</span>
-            <span class="inline-flex items-center gap-0.5" style="color:#f87171">${ICO.skull}${c.dewardPct}%</span>
+          <div class="flex items-center gap-2 font-mono text-[10px] shrink-0">
+            <span style="color:#fbbf24">${ICO.eye}${fmtCompactDur(c.avgSpot)}</span>
+            <span class="text-[var(--muted-foreground)]">${fmtCompactDur(c.avgLife)}</span>
+            <span style="color:#f87171">${ICO.skull}${c.dewardPct}%</span>
           </div>
         </div>
       `;
-    }).join("") : `<div class="col-span-full py-2 text-[var(--muted-foreground)]">Select "All Games (Hotspots)" in the match selector for repeat tendencies.</div>`;
+    }).join("") : `<div class="p-4 text-center text-[var(--muted-foreground)]">Select "All Maps (Hotspots)" for repeat spots across games.</div>`;
 
     deck.querySelectorAll("[data-cluster-id]").forEach(el => {
       el.addEventListener("click", () => {
@@ -797,14 +848,13 @@ function renderCueDeck() {
       if (!w.player_name) continue;
       const pk = `${w.team_name}|${w.player_name}`;
       if (!byPlayer.has(pk)) {
-        byPlayer.set(pk, { team: w.team_name, name: w.player_name, obs: 0, sen: 0, lifeSum: 0, spotSum: 0, deep: 0, gate: 0, dewards: 0 });
+        byPlayer.set(pk, { team: w.team_name, name: w.player_name, obs: 0, sen: 0, lifeSum: 0, spotSum: 0, deep: 0, dewards: 0 });
       }
       const r = byPlayer.get(pk);
       if (w.type === "observer") {
         r.obs++; r.lifeSum += (w.life_s || 0); r.spotSum += (w.spotted_s || 0);
         if (isDeep(w)) r.deep++;
       } else r.sen++;
-      if (w.near_gate) r.gate++;
     }
     for (const m of activeMatches()) {
       const nameByNpc = new Map(m.players.map(p => [p.hero_npc, p.player_name]));
@@ -816,37 +866,37 @@ function renderCueDeck() {
         }
       }
     }
-    const supRows = [...byPlayer.values()].filter(r => r.obs >= 2 || r.sen >= 4).sort((a, b) => (b.obs + b.sen) - (a.obs + a.sen)).slice(0, 12);
-    deck.className = "grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs";
+    const supRows = [...byPlayer.values()].filter(r => r.obs >= 2 || r.sen >= 4).sort((a, b) => (b.obs + b.sen) - (a.obs + a.sen)).slice(0, 14);
     deck.innerHTML = `
-      <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1.5">
-        <div class="font-semibold inline-flex items-center gap-1.5">${ICO.alert}Deep-Vision Blackouts (&ge;90s)</div>
-        ${blackouts.length ? blackouts.slice(0, 10).map(b => `
-          <div class="flex items-center justify-between gap-2 py-1 border-b border-[var(--card-border)] last:border-0 cursor-pointer hover:text-[var(--primary)]" data-jump-blackout="${b.match_id}:${b.start_s}">
-            <span><span class="font-mono text-[var(--muted-foreground)] mr-1">${esc(b.shortMatch)}</span><strong>${esc(b.team_name)}</strong></span>
-            <span class="font-mono tabular-nums">${b.start_str}&ndash;${b.end_str} (${Math.round(b.duration_s / 60)}m ${b.duration_s % 60}s)</span>
-          </div>
-        `).join("") : `<div class="text-[var(--muted-foreground)]">None in view.</div>`}
-      </div>
-      <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 overflow-x-auto space-y-1.5">
-        <div class="font-semibold inline-flex items-center gap-1.5">${ICO.users}Support Fingerprints</div>
-        <table class="w-full text-xs border-collapse">
-          <thead class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
-            <tr><th class="py-1 pr-2">Player</th><th class="py-1 px-1 text-right">Obs/Sen</th><th class="py-1 px-1 text-right">${ICO.clock}Avg</th><th class="py-1 px-1 text-right">${ICO.eye}Tot</th><th class="py-1 px-1 text-right">Deep</th><th class="py-1 pl-1 text-right">${ICO.skull}Dw</th></tr>
-          </thead>
-          <tbody class="divide-y divide-[var(--card-border)]">
-            ${supRows.map(r => `
-              <tr>
-                <td class="py-1 pr-2"><strong>${esc(r.name)}</strong> <span class="text-[var(--muted-foreground)]">(${esc(r.team)})</span></td>
-                <td class="py-1 px-1 text-right font-mono">${r.obs}/${r.sen}</td>
-                <td class="py-1 px-1 text-right font-mono">${r.obs ? Math.round(r.lifeSum / r.obs) + "s" : "—"}</td>
-                <td class="py-1 px-1 text-right font-mono" style="color:#fbbf24">${r.spotSum}s</td>
-                <td class="py-1 px-1 text-right font-mono">${r.deep}</td>
-                <td class="py-1 pl-1 text-right font-mono">${r.dewards}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
+      <div class="p-2.5 space-y-2.5">
+        <div class="space-y-1">
+          <div class="font-semibold text-[11px] inline-flex items-center gap-1">${ICO.alert}Deep-Vision Blackouts (&ge;90s)</div>
+          ${blackouts.length ? blackouts.slice(0, 8).map(b => `
+            <div class="flex items-center justify-between gap-2 py-1 px-2 rounded bg-[var(--background)] cursor-pointer hover:text-[var(--primary)] text-[11px]" data-jump-blackout="${b.match_id}:${b.start_s}">
+              <span><span class="font-mono text-[var(--muted-foreground)] mr-1">${esc(b.shortMatch)}</span><strong>${esc(b.team_name)}</strong></span>
+              <span class="font-mono tabular-nums">${b.start_str}&ndash;${b.end_str} (${fmtCompactDur(b.duration_s)})</span>
+            </div>
+          `).join("") : `<div class="text-[11px] text-[var(--muted-foreground)]">None in view.</div>`}
+        </div>
+        <div class="space-y-1">
+          <div class="font-semibold text-[11px] inline-flex items-center gap-1">${ICO.users}Support Fingerprints</div>
+          <table class="w-full text-[11px] border-collapse">
+            <thead class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
+              <tr><th class="py-1 pr-2">Player</th><th class="py-1 px-1 text-right">O/S</th><th class="py-1 px-1 text-right">Avg</th><th class="py-1 px-1 text-right">Shown</th><th class="py-1 pl-1 text-right">Dw</th></tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--card-border)]">
+              ${supRows.map(r => `
+                <tr>
+                  <td class="py-1 pr-2 truncate max-w-[140px]"><strong>${esc(r.name)}</strong> <span class="text-[var(--muted-foreground)]">(${esc(r.team)})</span></td>
+                  <td class="py-1 px-1 text-right font-mono">${r.obs}/${r.sen}</td>
+                  <td class="py-1 px-1 text-right font-mono">${r.obs ? fmtCompactDur(r.lifeSum / r.obs) : "—"}</td>
+                  <td class="py-1 px-1 text-right font-mono" style="color:#fbbf24">${fmtCompactDur(r.spotSum)}</td>
+                  <td class="py-1 pl-1 text-right font-mono">${r.dewards}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
     deck.querySelectorAll("[data-jump-blackout]").forEach(el => {
@@ -856,6 +906,11 @@ function renderCueDeck() {
       });
     });
     return;
+  }
+  else if (state.activeCue === "all") {
+    deck.innerHTML = allFiltered.length
+      ? allFiltered.slice(0, 250).map(w => renderCompactWardRow(w, "auto")).join("")
+      : `<div class="p-4 text-center text-[var(--muted-foreground)]">No wards match filter.</div>`;
   }
 
   deck.querySelectorAll("[data-jump-ward]").forEach(el => {
@@ -870,6 +925,8 @@ function renderCueDeck() {
         jumpToWardReplay(w);
       }
     });
+    el.addEventListener("mouseenter", () => { state.hoverWardKey = el.dataset.jumpWard; drawMap(); });
+    el.addEventListener("mouseleave", () => { state.hoverWardKey = null; drawMap(); });
   });
 }
 
@@ -878,20 +935,20 @@ function renderClusterDossier(c) {
   const body = document.getElementById("dossierBody");
   const btn = document.getElementById("btnJumpWard");
   if (!c) return;
-  heading.innerHTML = `<span class="inline-flex items-center gap-1.5">${ICO.target}Hotspot: ${esc(c.teamName)} (${c.sideLetter})</span>`;
+  heading.innerHTML = `<span class="inline-flex items-center gap-1">${ICO.target}Hotspot: ${esc(c.teamName)} (${c.sideLetter})</span>`;
   btn.classList.add("hidden");
   body.innerHTML = `
-    <div class="space-y-2">
-      <div class="grid grid-cols-3 gap-2 font-mono text-center">
-        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Repeats</div><div class="text-sm font-semibold" style="color:#fbbf24">&times;${c.count} (${c.distinctGames}g)</div></div>
-        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Avg Life</div><div class="text-sm font-semibold">${c.avgLife}s</div></div>
-        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[var(--muted-foreground)]">Avg Shown</div><div class="text-sm font-semibold" style="color:#fbbf24">${c.avgSpot}s</div></div>
+    <div class="space-y-1.5">
+      <div class="grid grid-cols-3 gap-1.5 font-mono text-center text-[11px]">
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[10px] text-[var(--muted-foreground)]">Repeats</div><div class="font-semibold" style="color:#fbbf24">&times;${c.count} (${c.distinctGames}g)</div></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[10px] text-[var(--muted-foreground)]">Avg Life</div><div class="font-semibold">${fmtCompactDur(c.avgLife)}</div></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]"><div class="text-[10px] text-[var(--muted-foreground)]">Avg Shown</div><div class="font-semibold" style="color:#fbbf24">${fmtCompactDur(c.avgSpot)}</div></div>
       </div>
-      <div class="space-y-1 max-h-40 overflow-y-auto">
+      <div class="space-y-0.5 max-h-24 overflow-y-auto">
         ${c.members.map(w => `
-          <div class="flex items-center justify-between gap-2 py-1 px-2 rounded bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer" data-cluster-ward="${wardKey(w)}">
-            <span class="inline-flex items-center gap-1.5 truncate">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[var(--muted-foreground)]">${esc(w._shortMatch)} ${w.placed_str}</span> ${esc(w.player_name)}</span>
-            <span class="font-mono inline-flex items-center gap-2 shrink-0">${ICO.clock}${Math.round(w.life_s || 0)}s <span style="color:#fbbf24">${ICO.eye}${w.spotted_s}s</span> ${ICO.play}</span>
+          <div class="flex items-center justify-between gap-2 py-0.5 px-1.5 rounded bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer text-[11px]" data-cluster-ward="${wardKey(w)}">
+            <span class="inline-flex items-center gap-1 truncate">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[var(--muted-foreground)]">${esc(w._shortMatch)} ${w.placed_str}</span> ${esc(w.player_name)}</span>
+            <span class="font-mono inline-flex items-center gap-1.5 shrink-0">${fmtCompactDur(w.life_s)} <span style="color:#fbbf24">${ICO.eye}${fmtCompactDur(w.spotted_s)}</span> ${ICO.play}</span>
           </div>
         `).join("")}
       </div>
@@ -910,10 +967,10 @@ function renderWardDossier(w) {
   const body = document.getElementById("dossierBody");
   const btn = document.getElementById("btnJumpWard");
   if (state.selectedCluster && !w) { renderClusterDossier(state.selectedCluster); return; }
-  heading.textContent = "Ward Value";
+  heading.textContent = "Selected Ward";
   if (!w) {
     btn.classList.add("hidden");
-    body.innerHTML = `<span class="text-[var(--muted-foreground)]">Click any cue card or ward icon on the map to inspect its lifespan, enemy time shown, and watch its placement.</span>`;
+    body.innerHTML = `<span class="text-[var(--muted-foreground)]">Click any ward row or map icon to inspect its value and replay placement.</span>`;
     return;
   }
   btn.classList.remove("hidden");
@@ -923,68 +980,54 @@ function renderWardDossier(w) {
   const col = w.team === 2 ? "#34d399" : "#f87171";
   const maxL = w.type === "observer" ? 360 : 420;
   const pct = Math.round(100 * (w.life_s || 0) / maxL);
-  const spottedAvatars = (w.spotted_heroes || []).map(h => heroAvatarHtml(shortByDisplay[h] || "", w.team === 2 ? 3 : 2, "hero-ico", h)).join("");
+  const spottedAvatars = (w.spotted_heroes || []).map(h => heroAvatarHtml(shortByDisplay[h] || "", w.team === 2 ? 3 : 2, "hero-ico-sm", h)).join("");
   const killCount = (w.led_kills || []).length;
   const foundObs = (w.dewarded_obs_indices || []).length;
 
-  const killStrip = killCount
-    ? `<div class="pt-2 border-t border-[var(--card-border)] space-y-1">
-         ${w.led_kills.map(k => `
-           <div class="flex items-center justify-between font-mono">
-             <span class="inline-flex items-center gap-1.5">${ICO.sword}${heroAvatarHtml(shortByDisplay[k.victim] || "", w.team === 2 ? 3 : 2, "hero-ico-sm", k.victim)}<strong>${esc(k.victim)}</strong></span>
-             <span class="text-[var(--muted-foreground)]">@ ${k.kill_str} (${k.spot_to_kill_s}s after spot)</span>
-           </div>
-         `).join("")}
-       </div>`
-    : "";
-
   const outcomeChip = w.outcome === "killed"
-    ? `<span class="inline-flex items-center gap-1" style="color:#f87171">${ICO.skull}Dewarded by ${w._killerShort ? heroAvatarHtml(w._killerShort, w.team === 2 ? 3 : 2, "hero-ico-sm", w.killer) : esc(w.killer || "enemy")} @ ${w.end_str}</span>`
-    : `<span class="inline-flex items-center gap-1" style="color:#22c55e">${ICO.clock}${w.outcome === "expired" ? "Full duration" : "Alive at end"} (${w.end_str})</span>`;
+    ? `<span class="inline-flex items-center gap-1 text-[11px]" style="color:#f87171">${ICO.skull}${w._killerShort ? heroAvatarHtml(w._killerShort, w.team === 2 ? 3 : 2, "hero-ico-sm", w.killer) : esc(w.killer || "Dewarded")} @ ${w.end_str}</span>`
+    : `<span class="inline-flex items-center gap-1 text-[11px]" style="color:#22c55e">${ICO.clock}${w.outcome === "expired" ? "Full duration" : "Alive at end"}</span>`;
 
   body.innerHTML = `
-    <div class="space-y-2.5">
+    <div class="space-y-1.5">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
+        <div class="flex items-center gap-1.5 min-w-0">
           ${wardAvatarHtml(w.type, w.team)}
           ${heroAvatarHtml(w._placerShort, w.team, "hero-ico", w.placer)}
-          <div class="min-w-0">
-            <div class="font-semibold truncate"><span style="color:${col}">${esc(w.player_name)}</span> <span class="text-[var(--muted-foreground)] font-normal">${esc(w.team_name)} (${w._sideLetter})</span></div>
-            <div class="font-mono text-[var(--muted-foreground)] truncate">${esc(w._shortMatch)} &middot; ${w.placed_str} &rarr; ${w.end_str}</div>
-          </div>
+          <span class="font-semibold truncate" style="color:${col}">${esc(w.player_name)}</span>
+          <span class="font-mono text-[11px] text-[var(--muted-foreground)] shrink-0">${w.placed_str}&rarr;${w.end_str}</span>
         </div>
-        <div class="flex flex-wrap justify-end gap-1 shrink-0">${tagChipsHtml(w, 4)}</div>
+        <div class="flex items-center gap-1 shrink-0">${tagChipsHtml(w, 3)}</div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2">
-        <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1">
-          <div class="text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.clock}Lifespan</div>
-          <div class="font-mono text-sm font-semibold tabular-nums">${Math.round(w.life_s || 0)}s <span class="text-xs font-normal text-[var(--muted-foreground)]">(${pct}%)</span></div>
-          <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:color-mix(in srgb, var(--border) 65%, transparent)">
+      <div class="grid grid-cols-3 gap-1.5">
+        <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
+          <div class="text-[10px] text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.clock}Lifespan</div>
+          <div class="font-mono text-xs font-semibold tabular-nums">${fmtCompactDur(w.life_s)} <span class="text-[10px] font-normal text-[var(--muted-foreground)]">(${pct}%)</span></div>
+          <div class="w-full h-1 rounded-full overflow-hidden" style="background:color-mix(in srgb, var(--border) 65%, transparent)">
             <div class="h-full rounded-full" style="width:${Math.min(100, pct)}%;background:${lifeBarColor(w)}"></div>
           </div>
         </div>
 
-        <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1">
-          <div class="text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.eye}${w.type === "observer" ? "Enemies Shown" : "Dewards"}</div>
-          <div class="font-mono text-sm font-semibold tabular-nums" style="color:#fbbf24">${w.type === "observer" ? `${w.spotted_s}s` : `${foundObs} obs`}</div>
-          <div class="text-[var(--muted-foreground)] font-mono">${w.type === "observer" ? `${w.spotted_count} hero(es)` : (w.near_gate ? "Gate sentry" : "Map sentry")}</div>
+        <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
+          <div class="text-[10px] text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.eye}${w.type === "observer" ? "Shown" : "Dewards"}</div>
+          <div class="font-mono text-xs font-semibold tabular-nums" style="color:#fbbf24">${w.type === "observer" ? fmtCompactDur(w.spotted_s) : `${foundObs} obs`}</div>
+          <div class="text-[10px] text-[var(--muted-foreground)] font-mono">${w.type === "observer" ? `${w.spotted_count || 0} hero(es)` : (w.near_gate ? "Gate sentry" : "Map sentry")}</div>
         </div>
 
-        <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1">
-          <div class="text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.sword}Impact</div>
-          <div class="font-mono text-sm font-semibold tabular-nums">${w.type === "observer" ? `${killCount} kill${killCount === 1 ? "" : "s"}` : (w.revealed_to_enemy ? "Seen" : "Hidden")}</div>
-          <div class="text-[var(--muted-foreground)] font-mono">${esc(w.elevation)} &middot; ${Math.round((w.depth || 0) * 100)}%d</div>
+        <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
+          <div class="text-[10px] text-[var(--muted-foreground)] inline-flex items-center gap-1">${ICO.sword}Impact</div>
+          <div class="font-mono text-xs font-semibold tabular-nums">${w.type === "observer" ? (killCount ? `${killCount} kill${killCount === 1 ? "" : "s"}` : (w.outcome === "killed" && (w.life_s || 999) <= 45 ? shortDewardReason(w) : esc(w.elevation))) : (w.revealed_to_enemy ? "Seen" : "Hidden")}</div>
+          <div class="text-[10px] text-[var(--muted-foreground)] font-mono">${esc(w.elevation)} &middot; ${Math.round((w.depth || 0) * 100)}%d</div>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)]">
-        <div class="flex items-center gap-1.5">
-          ${w.type === "observer" ? `<span class="text-[var(--muted-foreground)]">Saw:</span><div class="flex items-center gap-1">${spottedAvatars || "<span>None</span>"}</div>` : ""}
+        <div class="flex items-center gap-1 min-w-0">
+          ${w.type === "observer" ? `<span class="text-[10px] text-[var(--muted-foreground)]">Saw:</span><div class="flex items-center gap-0.5">${spottedAvatars || "<span class='text-[10px]'>None</span>"}</div>` : ""}
         </div>
         ${outcomeChip}
       </div>
-      ${killStrip}
     </div>
   `;
 }
@@ -995,27 +1038,23 @@ function renderTeamStats() {
   const m = state.scope !== "all" ? getMatchById(state.scope) : null;
 
   let teamsToShow = [];
-  if (state.focusTeam !== "all") {
-    teamsToShow = [state.focusTeam];
-  } else if (m) {
-    teamsToShow = [m._rName, m._dName];
-  } else if (state.teamSlug !== "all") {
+  if (state.focusTeam !== "all") teamsToShow = [state.focusTeam];
+  else if (m) teamsToShow = [m._rName, m._dName];
+  else if (state.teamSlug !== "all") {
     const rec = teamList.find(t => t.slug === state.teamSlug);
     if (rec) teamsToShow = [rec.name];
   } else {
-    // Top 2 teams by ward volume in current scope
     const counts = new Map();
     for (const w of wards) counts.set(w.team_name, (counts.get(w.team_name) || 0) + 1);
     teamsToShow = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
   }
-
   if (!teamsToShow.length) {
     box.innerHTML = `<div class="text-[var(--muted-foreground)]">No team warding stats in view.</div>`;
     return;
   }
 
   box.innerHTML = `
-    <div class="grid grid-cols-${teamsToShow.length > 1 ? 2 : 1} gap-2">
+    <div class="grid grid-cols-${teamsToShow.length > 1 ? 2 : 1} gap-1.5">
       ${teamsToShow.map((tn, idx) => {
         const obs = wards.filter(w => w.team_name === tn && w.type === "observer");
         const sen = wards.filter(w => w.team_name === tn && w.type === "sentry");
@@ -1026,16 +1065,16 @@ function renderTeamStats() {
         const sideLbl = m ? (tn === m._rName ? " (R)" : " (D)") : "";
         const col = m ? (tn === m._rName ? "#34d399" : "#f87171") : (idx === 0 ? "#38bdf8" : "#f59e0b");
         return `
-          <div class="p-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1.5 font-mono tabular-nums">
+          <div class="px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1 font-mono tabular-nums">
             <div class="flex items-center justify-between gap-1">
-              <span class="font-sans font-semibold text-xs inline-flex items-center gap-1.5 truncate" style="color:${col}">${DL30.teamLogo(tn, "", "w-5 h-5")}<span class="truncate">${esc(tn)}${sideLbl}</span></span>
-              <span class="inline-flex items-center gap-1.5 shrink-0">${wardAvatarHtml("observer")}${obs.length} ${wardAvatarHtml("sentry")}${sen.length}</span>
+              <span class="font-sans font-semibold text-[11px] inline-flex items-center gap-1 truncate" style="color:${col}">${DL30.teamLogo(tn, "", "w-4 h-4")}<span class="truncate">${esc(tn)}${sideLbl}</span></span>
+              <span class="inline-flex items-center gap-1 text-[11px] shrink-0">${wardAvatarHtml("observer")}${obs.length} ${wardAvatarHtml("sentry")}${sen.length}</span>
             </div>
-            <div class="grid grid-cols-2 gap-1 text-xs">
-              <span class="inline-flex items-center gap-1">${ICO.clock}${avgLife}s</span>
-              <span class="inline-flex items-center justify-end gap-1" style="color:#fbbf24">${ICO.eye}${spot}s</span>
-              <span class="inline-flex items-center gap-1" style="color:#f87171">${ICO.skull}${dw} dw</span>
-              <span class="inline-flex items-center justify-end gap-1">${ICO.sword}${kl}k</span>
+            <div class="flex items-center justify-between text-[10px] text-[var(--muted-foreground)]">
+              <span title="Avg obs lifespan">${ICO.clock}${fmtCompactDur(avgLife)}</span>
+              <span style="color:#fbbf24" title="Total enemy hero time shown">${ICO.eye}${fmtCompactDur(spot)}</span>
+              <span style="color:#f87171" title="Obs dewarded">${ICO.skull}${dw}</span>
+              <span title="Kills led by obs">${ICO.sword}${kl}k</span>
             </div>
           </div>
         `;
@@ -1044,46 +1083,7 @@ function renderTeamStats() {
   `;
 }
 
-function renderWardList(list) {
-  const tbody = document.getElementById("wardTableBody");
-  document.getElementById("listTitle").textContent = `Wards (${list.length})`;
-  if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="py-5 text-center text-[var(--muted-foreground)]">No wards match filter.</td></tr>`;
-    return;
-  }
-  const capped = list.slice(0, 250);
-  tbody.innerHTML = capped.map(w => {
-    const sel = state.selectedWardKey === wardKey(w) ? "row-selected" : "";
-    return `
-      <tr class="cursor-pointer hover:bg-[var(--secondary)] ${sel}" data-wkey="${wardKey(w)}">
-        <td class="py-1.5 px-2 font-mono tabular-nums whitespace-nowrap">
-          <span class="inline-flex items-center gap-1.5">${wardAvatarHtml(w.type, w.team)}<span>${w.placed_str}</span></span>
-        </td>
-        <td class="py-1.5 px-2 whitespace-nowrap">
-          <span class="inline-flex items-center gap-1.5">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span>${esc(w.player_name)}</span></span>
-        </td>
-        <td class="py-1.5 px-2">${lifeBarHtml(w, true)}</td>
-        <td class="py-1.5 px-2 text-right font-mono tabular-nums" style="color:#fbbf24">${w.type === "observer" ? `${w.spotted_s}s` : ((w.dewarded_obs_indices || []).length ? "✓" : "—")}</td>
-        <td class="py-1.5 px-2 text-right"><span class="inline-flex items-center justify-end gap-1">${tagChipsHtml(w, 2)}</span></td>
-      </tr>
-    `;
-  }).join("");
-
-  tbody.querySelectorAll("tr[data-wkey]").forEach(tr => {
-    tr.addEventListener("click", () => {
-      const w = capped.find(x => wardKey(x) === tr.dataset.wkey);
-      if (w) {
-        state.selectedWardKey = wardKey(w);
-        if (state.scope !== "all" && state.mapMode === "live") jumpToWardReplay(w);
-        else updateAll();
-      }
-    });
-    tr.addEventListener("mouseenter", () => { state.hoverWardKey = tr.dataset.wkey; drawMap(); });
-    tr.addEventListener("mouseleave", () => { state.hoverWardKey = null; drawMap(); });
-  });
-}
-
-// Hero Trajectory Interpolation (2s samples)
+// Hero Trajectory & Lane Creep Interpolation
 function sampleHeroAt(match, pid, tSec) {
   const tm = match?.traj_meta;
   const arr = match?.trajectories?.[String(pid)];
@@ -1102,41 +1102,6 @@ function sampleHeroAt(match, pid, tSec) {
   return { nx: nx / 1000, ny: ny / 1000, alive: Boolean(fl & 1), smoked: Boolean(fl & 2) };
 }
 
-function drawTimelineStrip() {
-  const strip = document.getElementById("timelineStrip");
-  if (!strip || state.scope === "all") return;
-  const m = getMatchById(state.scope);
-  if (!m) return;
-  const rect = strip.getBoundingClientRect();
-  const w = Math.max(200, Math.floor(rect.width)), h = 14;
-  const dpr = window.devicePixelRatio || 1;
-  if (strip.width !== w * dpr || strip.height !== h * dpr) { strip.width = w * dpr; strip.height = h * dpr; }
-  const sctx = strip.getContext("2d");
-  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  sctx.clearRect(0, 0, w, h);
-
-  const minT = -90, maxT = Number(document.getElementById("timeSlider").max) || 2400;
-  const toX = t => ((t - minT) / (maxT - minT)) * w;
-  sctx.fillStyle = "rgba(148,163,184,0.18)";
-  sctx.fillRect(0, 4, w, 6);
-
-  for (const wd of m.wards) {
-    if (wd.type !== "observer" || wd.placed_s == null) continue;
-    if (state.focusTeam !== "all" && wd.team_name !== state.focusTeam) continue;
-    const x = toX(wd.placed_s);
-    sctx.fillStyle = wd.team === 2 ? "#34d399" : "#f87171";
-    sctx.fillRect(x - 1, 2, 2.2, 10);
-    if ((wd.led_kills || []).length) {
-      sctx.fillStyle = "#fbbf24";
-      sctx.fillRect(x - 1.5, 0, 3, 4);
-    }
-  }
-  const px = toX(state.liveTime);
-  sctx.fillStyle = "#ffffff";
-  sctx.fillRect(px - 1, 0, 2, h);
-}
-
-// Smooth 60fps lane-creep wave interpolation by stable wave_id across 2s snapshots
 function sampleLaneWavesAt(match, tSec) {
   const wm = match?.lane_waves_meta;
   const frames = match?.lane_waves;
@@ -1169,6 +1134,121 @@ function sampleLaneWavesAt(match, tSec) {
   return { r: interpTeam(fr0.r, fr1.r), d: interpTeam(fr0.d, fr1.d) };
 }
 
+// VIDEO-PLAYER STYLE INTERACTIVE TIMELINE SCRUBBER (NO NATIVE RANGE SLIDER!)
+const scrubCanvas = document.getElementById("timelineScrubber");
+const scrubTip = document.getElementById("scrubTip");
+let isScrubbing = false;
+
+function scrubXToTime(clientX) {
+  const rect = scrubCanvas.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+  return -90 + ratio * (state.maxTime - (-90));
+}
+
+function drawTimelineScrubber() {
+  if (!scrubCanvas || state.scope === "all") return;
+  const m = getMatchById(state.scope);
+  if (!m) return;
+  const rect = scrubCanvas.getBoundingClientRect();
+  const w = Math.max(180, Math.floor(rect.width)), h = Math.max(20, Math.floor(rect.height));
+  const dpr = window.devicePixelRatio || 1;
+  if (scrubCanvas.width !== w * dpr || scrubCanvas.height !== h * dpr) {
+    scrubCanvas.width = w * dpr;
+    scrubCanvas.height = h * dpr;
+  }
+  const sctx = scrubCanvas.getContext("2d");
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sctx.clearRect(0, 0, w, h);
+
+  const minT = -90, maxT = state.maxTime || 2400;
+  const toX = t => ((t - minT) / Math.max(1, maxT - minT)) * w;
+  const px = Math.max(0, Math.min(w, toX(state.liveTime)));
+
+  // Recessed track background
+  sctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+  sctx.beginPath();
+  sctx.roundRect(0, 6, w, h - 12, 4);
+  sctx.fill();
+
+  // Played fill
+  sctx.fillStyle = "rgba(59, 130, 246, 0.30)";
+  sctx.beginPath();
+  sctx.roundRect(0, 6, Math.max(4, px), h - 12, 4);
+  sctx.fill();
+
+  // 10-minute grid ticks
+  sctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+  for (let sec = 0; sec <= maxT; sec += 600) {
+    const gx = toX(sec);
+    sctx.fillRect(gx, 5, 1, h - 10);
+  }
+
+  // Ward placement ticks (Rad green / Dire red, gold pip if led to kill)
+  for (const wd of m.wards) {
+    if (wd.type !== "observer" || wd.placed_s == null) continue;
+    if (state.focusTeam !== "all" && wd.team_name !== state.focusTeam) continue;
+    const x = toX(wd.placed_s);
+    const isSel = wardKey(wd) === state.selectedWardKey;
+    sctx.fillStyle = isSel ? "#38bdf8" : (wd.team === 2 ? "rgba(52,211,153,0.85)" : "rgba(248,113,113,0.85)");
+    sctx.fillRect(x - (isSel ? 1.5 : 0.8), isSel ? 2 : 5, isSel ? 3 : 1.6, isSel ? h - 4 : h - 10);
+    if ((wd.led_kills || []).length) {
+      sctx.fillStyle = "#fbbf24";
+      sctx.beginPath();
+      sctx.arc(x, 3, 2.2, 0, Math.PI * 2);
+      sctx.fill();
+    }
+  }
+
+  // Playhead needle & crisp handle
+  sctx.fillStyle = "#ffffff";
+  sctx.fillRect(px - 1, 1, 2, h - 2);
+  sctx.beginPath();
+  sctx.arc(px, h / 2, 5, 0, Math.PI * 2);
+  sctx.fillStyle = "#3b82f6";
+  sctx.fill();
+  sctx.strokeStyle = "#ffffff";
+  sctx.lineWidth = 1.6;
+  sctx.stroke();
+}
+
+scrubCanvas.addEventListener("pointerdown", e => {
+  isScrubbing = true;
+  scrubCanvas.setPointerCapture(e.pointerId);
+  setLiveTime(scrubXToTime(e.clientX));
+});
+scrubCanvas.addEventListener("pointermove", e => {
+  const rect = scrubCanvas.getBoundingClientRect();
+  const t = scrubXToTime(e.clientX);
+  const relX = Math.max(16, Math.min(rect.width - 16, e.clientX - rect.left));
+  scrubTip.textContent = fmtSec(t);
+  scrubTip.style.left = `${relX}px`;
+  scrubTip.classList.remove("hidden");
+  if (isScrubbing) setLiveTime(t);
+});
+scrubCanvas.addEventListener("pointerup", () => { isScrubbing = false; });
+scrubCanvas.addEventListener("pointerleave", () => {
+  if (!isScrubbing) scrubTip.classList.add("hidden");
+});
+
+// AUTO-FIT SQUARE MAP STAGE (ZERO PAGE SCROLL!)
+const mapStage = document.getElementById("mapStage");
+const mapWrap = document.getElementById("mapWrap");
+function fitMapSquare() {
+  const rect = mapStage.getBoundingClientRect();
+  const isDesktop = window.innerWidth >= 1024;
+  const availW = Math.floor(rect.width);
+  const availH = isDesktop ? Math.floor(rect.height) : availW;
+  const sq = Math.max(260, Math.min(availW, availH > 200 ? availH : availW));
+  if (mapWrap.style.width !== `${sq}px` || mapWrap.style.height !== `${sq}px`) {
+    mapWrap.style.width = `${sq}px`;
+    mapWrap.style.height = `${sq}px`;
+  }
+  drawMap();
+}
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(fitMapSquare).observe(mapStage);
+}
+
 // MAIN CALIBRATED MAP CANVAS + OFFSCREEN FOG COMPOSITOR + ZOOM/PAN
 const canvas = document.getElementById("mapCanvas");
 const ctx = canvas.getContext("2d");
@@ -1178,8 +1258,7 @@ let renderedWards = [];
 let renderedClusters = [];
 
 function getMapSize() {
-  const wrap = document.getElementById("mapWrap");
-  return Math.max(280, Math.floor(wrap.getBoundingClientRect().width));
+  return Math.max(260, Math.floor(mapWrap.getBoundingClientRect().width));
 }
 function clampPan(size) {
   const minP = size - size * state.zoom;
@@ -1326,31 +1405,30 @@ function drawMap() {
     }
   }
 
-  // Selected ward lead-up detection (hero about to ward spotlight + target reticle)
   const selWard = (isLive && curMatch) ? curMatch.wards.find(w => wardKey(w) === state.selectedWardKey) : null;
   const isWardLeadup = Boolean(selWard && selWard.placed_s != null && state.liveTime >= selWard.placed_s - 6.5 && state.liveTime <= selWard.placed_s + 1.5);
   const wardingHeroId = isWardLeadup ? selWard.player_id : null;
 
-  // 1. Standing Towers & Smooth Circular Lane Creeps
+  // 1. Towers & Smooth Circular Lane Creeps
   if (isLive && curMatch && curMatch._fullLoaded && state.showCreeps) {
     const t = state.liveTime;
-    const twHalf = 4.2 * invS;
+    const twHalf = 4.0 * invS;
     for (const tw of (curMatch.towers || [])) {
       if (tw.death_s != null && t >= tw.death_s) continue;
       const tx = (tw.qx / 1000) * size, ty = (tw.qy / 1000) * size;
       ctx.fillStyle = tw.team === 2 ? "#22c55e" : "#ef4444";
       ctx.strokeStyle = "rgba(0,0,0,0.9)";
-      ctx.lineWidth = 1.4 * invS;
+      ctx.lineWidth = 1.3 * invS;
       ctx.fillRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
       ctx.strokeRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
     }
 
     const drawCircularWaves = (arr, fill) => {
-      const pipR = 3.6 * invS;
+      const pipR = 3.5 * invS;
       for (const cw of arr) {
         const wx = cw.nx * size, wy = cw.ny * size;
         const pips = Math.min(3, Math.max(1, Math.ceil(cw.cnt / 2)));
-        const offsets = pips === 1 ? [[0, 0]] : (pips === 2 ? [[-3.4 * invS, -1.2 * invS], [3.4 * invS, 1.2 * invS]] : [[-3.8 * invS, 2.2 * invS], [0, -3.2 * invS], [3.8 * invS, 2.2 * invS]]);
+        const offsets = pips === 1 ? [[0, 0]] : (pips === 2 ? [[-3.3 * invS, -1.1 * invS], [3.3 * invS, 1.1 * invS]] : [[-3.6 * invS, 2.0 * invS], [0, -3.0 * invS], [3.6 * invS, 2.0 * invS]]);
         ctx.save();
         if (cw.alpha != null) ctx.globalAlpha = cw.alpha;
         for (const [ox, oy] of offsets) {
@@ -1359,7 +1437,7 @@ function drawMap() {
           ctx.fillStyle = fill;
           ctx.fill();
           ctx.strokeStyle = "rgba(0,0,0,0.88)";
-          ctx.lineWidth = 1.2 * invS;
+          ctx.lineWidth = 1.1 * invS;
           ctx.stroke();
         }
         ctx.restore();
@@ -1396,22 +1474,22 @@ function drawMap() {
       ctx.fillStyle = col;
       ctx.fill();
       ctx.strokeStyle = "rgba(0,0,0,0.85)";
-      ctx.lineWidth = 1.5 * invS;
+      ctx.lineWidth = 1.4 * invS;
       ctx.stroke();
       if (label) {
-        ctx.font = `600 ${(12 * invS).toFixed(1)}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.font = `600 ${(11 * invS).toFixed(1)}px ui-sans-serif, system-ui, sans-serif`;
         ctx.fillStyle = "rgba(0,0,0,0.8)";
-        ctx.fillText(label, cx + rr + 5 * invS, cy + 5 * invS);
-        ctx.fillStyle = "#f8fafc";
         ctx.fillText(label, cx + rr + 4 * invS, cy + 4 * invS);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(label, cx + rr + 3 * invS, cy + 3 * invS);
       }
     };
-    if (lm.top_gate) drawLm(lm.top_gate.x, lm.top_gate.y, "Top Gate", "#c084fc", 5.5, 2400);
-    if (lm.bot_gate) drawLm(lm.bot_gate.x, lm.bot_gate.y, "Bot Gate", "#c084fc", 5.5, 2400);
-    for (const rp of (lm.rosh_pits || [])) drawLm(rp.x, rp.y, "Rosh", "#fb923c", 4, 0);
+    if (lm.top_gate) drawLm(lm.top_gate.x, lm.top_gate.y, "Top Gate", "#c084fc", 5, 2400);
+    if (lm.bot_gate) drawLm(lm.bot_gate.x, lm.bot_gate.y, "Bot Gate", "#c084fc", 5, 2400);
+    for (const rp of (lm.rosh_pits || [])) drawLm(rp.x, rp.y, "Rosh", "#fb923c", 3.8, 0);
   }
 
-  // 3. Hotspot Clusters (Static Overlay Mode — clickable on map!)
+  // 3. Clickable Hotspot Clusters (Static Overlay Mode)
   renderedClusters = [];
   if (!isLive && state.showClusters) {
     for (const c of computeHotspots(scopeWards()).slice(0, 40)) {
@@ -1488,7 +1566,7 @@ function drawMap() {
       ctx.beginPath();
       ctx.moveTo(placerPos.nx * size, placerPos.ny * size);
       ctx.lineTo(tx, ty);
-      ctx.strokeStyle = "rgba(56,189,248,0.75)";
+      ctx.strokeStyle = "rgba(56,189,248,0.78)";
       ctx.lineWidth = 2 * invS;
       ctx.setLineDash([5 * invS, 4 * invS]);
       ctx.stroke();
@@ -1568,7 +1646,7 @@ function drawMap() {
     }
   }
 
-  // 6. HIGH-VISIBILITY "WARD SEES HERO" SIGHT CHAINS
+  // 6. HIGH-VISIBILITY SIGHT CHAINS
   if (isLive && curMatch && curMatch._fullLoaded && state.showChains) {
     const t = state.liveTime;
     const obsPxR = 1600 * pxPerWorld;
@@ -1587,7 +1665,6 @@ function drawMap() {
         if (!hp || !hp.alive || hp.smoked) continue;
         const hx = hp.nx * size, hy = hp.ny * size;
         if (Math.hypot(hx - wx, hy - wy) > obsPxR) continue;
-
         const confirmed = w.spot_pings.some(([ps, pid]) => pid === p.player_id && t >= ps - 1.5 && t <= ps + 16.0);
         if (!confirmed) continue;
 
@@ -1621,7 +1698,7 @@ function drawMap() {
     }
   }
 
-  // 7. REAL DOTA 2 WARD ICONS + PLACEMENT / DEWARD ANIMATIONS
+  // 7. REAL DOTA 2 WARD ICONS + ANIMATIONS
   renderedWards = [];
   for (const w of wards) {
     const [nx, ny] = worldToNorm(w.x, w.y);
@@ -1704,12 +1781,12 @@ function drawMap() {
     }
 
     renderedWards.push({ w, cx, cy });
-    const r = ((isSel || isHov) ? 9.4 : (w.type === "observer" ? 7.6 : 6.6)) * invS;
+    const r = ((isSel || isHov) ? 9.2 : (w.type === "observer" ? 7.4 : 6.4)) * invS;
 
     if (!isLive && w.outcome === "killed") {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, r + 2.6 * invS, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r + 2.5 * invS, 0, Math.PI * 2);
       ctx.strokeStyle = "#ef4444";
       ctx.setLineDash([2.5 * invS, 2 * invS]);
       ctx.lineWidth = 1.5 * invS;
@@ -1721,7 +1798,7 @@ function drawMap() {
       const maxL = w.type === "observer" ? 360 : 420;
       const rem = Math.max(0, Math.min(1, (w.end_s - state.liveTime) / maxL));
       ctx.beginPath();
-      ctx.arc(cx, cy, r + 2.2 * invS, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rem);
+      ctx.arc(cx, cy, r + 2.1 * invS, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rem);
       ctx.strokeStyle = w.type === "observer" ? "#fbbf24" : "#38bdf8";
       ctx.lineWidth = 2 * invS;
       ctx.stroke();
@@ -1751,9 +1828,9 @@ function drawMap() {
     }
   }
 
-  // 8. HERO MINIMAP ICONS (with Spotlight on Hero About to Ward + static Smoke halo + gold Spotted ring)
+  // 8. HERO MINIMAP ICONS + WARDING HERO SPOTLIGHT
   if (isLive && curMatch && curMatch._fullLoaded) {
-    const iconR = Math.max(8.4, Math.min(10.8, size * 0.0155)) * invS;
+    const iconR = Math.max(8.0, Math.min(10.5, size * 0.0155)) * invS;
     const orderedPlayers = [...curMatch.players].sort((a, b) => (a.player_id === wardingHeroId ? 1 : 0) - (b.player_id === wardingHeroId ? 1 : 0));
     for (const p of orderedPlayers) {
       const cur = heroCurPos.get(p.player_id);
@@ -1802,7 +1879,7 @@ function drawMap() {
 
       if (cur.alive && cur.smoked) {
         ctx.beginPath();
-        ctx.arc(hx, hy, iconR + 4.2 * invS, 0, Math.PI * 2);
+        ctx.arc(hx, hy, iconR + 4.0 * invS, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(168,85,247,0.26)";
         ctx.strokeStyle = "#c084fc";
         ctx.lineWidth = 1.6 * invS;
@@ -1834,7 +1911,6 @@ function drawMap() {
         ctx.beginPath();
         ctx.arc(hx, hy, iconR, 0, Math.PI * 2);
         ctx.clip();
-        // Center-crop square in case fallback portrait is landscape
         const sw = Math.min(img.naturalWidth, img.naturalHeight);
         const sx = (img.naturalWidth - sw) / 2, sy = (img.naturalHeight - sw) / 2;
         ctx.drawImage(img, sx, sy, sw, sw, hx - iconR, hy - iconR, iconR * 2, iconR * 2);
@@ -1867,8 +1943,8 @@ function drawMap() {
     const msg = "Showing repeat hotspots only · click any cluster or check 'All dots'";
     ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
     const mw = ctx.measureText(msg).width;
-    const bx = (size - mw - 20) / 2, by = size - 32;
-    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+    const bx = (size - mw - 20) / 2, by = size - 50;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
     ctx.beginPath();
     ctx.roundRect(bx, by, mw + 20, 22, 6);
     ctx.fill();
@@ -1882,7 +1958,7 @@ function drawMap() {
     ctx.restore();
   }
 
-  drawTimelineStrip();
+  drawTimelineScrubber();
 }
 
 // Smooth 60fps Replay Loop
@@ -1892,11 +1968,8 @@ function tickLoop(nowMs) {
   const dt = Math.min(0.1, (nowMs - state.lastFrameMs) / 1000);
   state.lastFrameMs = nowMs;
 
-  const slider = document.getElementById("timeSlider");
-  const maxT = Number(slider.max) || 2400;
   state.liveTime += dt * state.speed;
-  if (state.liveTime > maxT) state.liveTime = -90;
-  slider.value = String(state.liveTime);
+  if (state.liveTime > state.maxTime) state.liveTime = -90;
   document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
   drawMap();
   requestAnimationFrame(tickLoop);
@@ -1942,8 +2015,7 @@ canvas.addEventListener("wheel", e => {
   e.preventDefault();
   const rect = canvas.getBoundingClientRect();
   const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
-  const factor = e.deltaY < 0 ? 1.22 : (1 / 1.22);
-  setZoom(state.zoom * factor, sx, sy);
+  setZoom(state.zoom * (e.deltaY < 0 ? 1.22 : (1 / 1.22)), sx, sy);
 }, { passive: false });
 
 canvas.addEventListener("dblclick", e => {
@@ -1984,21 +2056,18 @@ canvas.addEventListener("mousemove", e => {
     state.hoverWardKey = wardKey(hit.w);
     const w = hit.w;
     hoverTip.innerHTML = `
-      <div class="space-y-1.5">
+      <div class="space-y-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 font-semibold">${wardAvatarHtml(w.type, w.team)}${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}${esc(w.player_name)}</span>
+          <span class="inline-flex items-center gap-1 font-semibold">${wardAvatarHtml(w.type, w.team)}${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}${esc(w.player_name)}</span>
           <span class="font-mono text-[var(--muted-foreground)]">${w.placed_str}</span>
         </div>
         ${lifeBarHtml(w)}
-        <div class="flex items-center justify-between font-mono">
-          <span class="inline-flex items-center gap-1" style="color:#fbbf24">${ICO.eye}${w.type === "observer" ? `${w.spotted_s}s (${w.spotted_count}h)` : `${(w.dewarded_obs_indices || []).length} dw`}</span>
-          <span class="inline-flex items-center gap-1">${tagChipsHtml(w, 2)}</span>
-        </div>
+        <div class="flex items-center justify-between">${wardVerdict(w).html}</div>
       </div>
     `;
     hoverTip.classList.remove("hidden");
-    hoverTip.style.left = Math.min(rect.width - 250, Math.max(8, mx + 12)) + "px";
-    hoverTip.style.top = Math.min(rect.height - 95, Math.max(8, my - 12)) + "px";
+    hoverTip.style.left = Math.min(rect.width - 230, Math.max(8, mx + 12)) + "px";
+    hoverTip.style.top = Math.min(rect.height - 90, Math.max(8, my - 12)) + "px";
     drawMap();
   } else if (state.hoverWardKey != null) {
     state.hoverWardKey = null;
@@ -2065,7 +2134,7 @@ function renderFocusTeamButtons() {
   let choices = [];
   if (m) {
     choices = [
-      { val: "all", label: "Both Teams" },
+      { val: "all", label: "Both" },
       { val: m._rName, label: `${m._rTag} (R)`, logo: m._rName },
       { val: m._dName, label: `${m._dTag} (D)`, logo: m._dName },
     ];
@@ -2078,12 +2147,10 @@ function renderFocusTeamButtons() {
       ];
     }
   }
-  if (choices.length && !choices.some(c => c.val === state.focusTeam)) {
-    state.focusTeam = choices[0].val;
-  }
+  if (choices.length && !choices.some(c => c.val === state.focusTeam)) state.focusTeam = choices[0].val;
   bar.innerHTML = choices.map(c => {
     const act = c.val === state.focusTeam;
-    return `<button data-ft="${esc(c.val)}" class="px-2 py-1 rounded-md border inline-flex items-center gap-1 ${act ? "pill-active" : "pill-idle"}">${c.logo ? DL30.teamLogo(c.logo, "", "w-4 h-4") : ""}<span>${esc(c.label)}</span></button>`;
+    return `<button data-ft="${esc(c.val)}" class="px-2 py-0.5 rounded border inline-flex items-center gap-1 ${act ? "pill-active" : "pill-idle"}">${c.logo ? DL30.teamLogo(c.logo, "", "w-4 h-4") : ""}<span>${esc(c.label)}</span></button>`;
   }).join("");
   bar.querySelectorAll("button[data-ft]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -2120,7 +2187,6 @@ function syncSelectors() {
     ? `${m._rTag}(R) vs ${m._dTag}(D) · ${fmtSec(m.meta?.duration)} · ${m.meta?.radiant_score}–${m.meta?.dire_score} · #${m.match_id}`
     : `${activeMatches().length} maps · ${scopeWards().length} wards`;
 
-  // Update Fog button labels with actual team tags for this match
   const radBtn = document.querySelector('#fogBtns button[data-fog="2"]');
   const direBtn = document.querySelector('#fogBtns button[data-fog="3"]');
   if (radBtn && direBtn) {
@@ -2137,7 +2203,9 @@ function syncMapModePills() {
     b.classList.toggle("pill-idle", !act);
   });
   document.getElementById("playbackBar").classList.toggle("hidden", !isLive);
+  document.getElementById("fogBar").classList.toggle("hidden", !isLive);
   document.getElementById("phaseFilterBar").classList.toggle("hidden", isLive);
+  requestAnimationFrame(fitMapSquare);
 }
 function syncWardTypePills() {
   document.querySelectorAll("#wardTypeBar button[data-wtype]").forEach(b => {
@@ -2150,11 +2218,9 @@ function syncWardTypePills() {
 function updateAll() {
   if (!INDEX) return;
   renderCueDeck();
-  const list = filteredMapWards();
   const selW = scopeWards().find(w => wardKey(w) === state.selectedWardKey) || null;
   renderWardDossier(selW);
   renderTeamStats();
-  renderWardList(list);
   drawMap();
 }
 
@@ -2167,13 +2233,13 @@ async function openSingleMatch(matchId, jumpToTopMvp = true) {
   state.focusTeam = "all";
   state.selectedCluster = null;
 
-  const slider = document.getElementById("timeSlider");
-  slider.max = Math.ceil((m.meta?.duration || 2400) / 10) * 10;
+  state.maxTime = Math.ceil((m.meta?.duration || 2400) / 10) * 10;
+  document.getElementById("liveDur").textContent = ` / ${fmtSec(m.meta?.duration || state.maxTime)}`;
 
   if (jumpToTopMvp) {
     const topMvp = [...m.wards]
       .filter(w => w.type === "observer" && w.placed_s != null)
-      .sort((a, b) => (b.spotted_s + (b.led_kills?.length || 0) * 45) - (a.spotted_s + (a.led_kills?.length || 0) * 45))[0];
+      .sort((a, b) => ((b.spotted_s || 0) + (b.led_kills?.length || 0) * 45) - ((a.spotted_s || 0) + (a.led_kills?.length || 0) * 45))[0];
     if (topMvp) {
       state.selectedWardKey = wardKey(topMvp);
       state.liveTime = Math.max(-85, topMvp.placed_s - 5);
@@ -2184,7 +2250,6 @@ async function openSingleMatch(matchId, jumpToTopMvp = true) {
   } else {
     state.liveTime = 0;
   }
-  slider.value = String(state.liveTime);
   document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
 
   syncSelectors();
@@ -2195,23 +2260,36 @@ async function openSingleMatch(matchId, jumpToTopMvp = true) {
   drawMap();
 }
 
-// Wire Static Controls
+// Keyboard Shortcuts (Space = play/pause, Left/Right = +-5s)
+window.addEventListener("keydown", e => {
+  if (e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+  if (state.scope === "all" || state.mapMode !== "live") return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    state.playing ? stopPlayback() : startPlayback();
+  } else if (e.code === "ArrowLeft") {
+    e.preventDefault();
+    setLiveTime(state.liveTime - 5);
+  } else if (e.code === "ArrowRight") {
+    e.preventDefault();
+    setLiveTime(state.liveTime + 5);
+  }
+});
+
+// Wire Controls
 document.getElementById("btnDismissPending").addEventListener("click", () => {
   document.getElementById("pendingBanner").classList.add("hidden");
+  requestAnimationFrame(fitMapSquare);
 });
 
 document.getElementById("teamSelect").addEventListener("change", e => {
   state.teamSlug = e.target.value;
   state.selectedCluster = null;
   const list = teamFilteredMatches();
-  if (list.length) {
-    openSingleMatch(list[0].match_id, true);
-  } else {
+  if (list.length) openSingleMatch(list[0].match_id, true);
+  else {
     state.scope = "all";
-    syncSelectors();
-    syncMapModePills();
-    syncUrl();
-    updateAll();
+    syncSelectors(); syncMapModePills(); syncUrl(); updateAll();
   }
 });
 
@@ -2224,10 +2302,7 @@ document.getElementById("matchSelect").addEventListener("change", e => {
     state.selectedCluster = null;
     const teamRec = teamList.find(t => t.slug === state.teamSlug);
     state.focusTeam = teamRec ? teamRec.name : "all";
-    syncSelectors();
-    syncMapModePills();
-    syncUrl();
-    updateAll();
+    syncSelectors(); syncMapModePills(); syncUrl(); updateAll();
   } else {
     openSingleMatch(val, true);
   }
@@ -2299,32 +2374,12 @@ document.getElementById("chkAllDots").addEventListener("change", e => { state.sh
 document.getElementById("searchBox").addEventListener("input", e => { state.search = e.target.value; updateAll(); });
 
 document.getElementById("btnPlay").addEventListener("click", () => state.playing ? stopPlayback() : startPlayback());
-document.getElementById("btnBack5").addEventListener("click", () => {
-  state.liveTime = Math.max(-90, state.liveTime - 5);
-  document.getElementById("timeSlider").value = String(state.liveTime);
-  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
-  updateAll();
-});
-document.getElementById("btnFwd5").addEventListener("click", () => {
-  const maxT = Number(document.getElementById("timeSlider").max) || 2400;
-  state.liveTime = Math.min(maxT, state.liveTime + 5);
-  document.getElementById("timeSlider").value = String(state.liveTime);
-  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
-  updateAll();
-});
+document.getElementById("btnBack5").addEventListener("click", () => setLiveTime(state.liveTime - 5));
+document.getElementById("btnFwd5").addEventListener("click", () => setLiveTime(state.liveTime + 5));
 document.getElementById("speedSelect").addEventListener("change", e => { state.speed = Number(e.target.value); });
-document.getElementById("trailSlider").addEventListener("input", e => {
-  state.trailSec = Number(e.target.value);
-  document.getElementById("trailVal").textContent = `${state.trailSec}s`;
-  drawMap();
-});
-document.getElementById("timeSlider").addEventListener("input", e => {
-  state.liveTime = Number(e.target.value);
-  document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
-  updateAll();
-});
+document.getElementById("trailSelect").addEventListener("change", e => { state.trailSec = Number(e.target.value); drawMap(); });
 
-window.addEventListener("resize", drawMap);
+window.addEventListener("resize", fitMapSquare);
 
 // BOOTSTRAP APP
 (async function initWardingLab() {
@@ -2345,22 +2400,18 @@ window.addEventListener("resize", drawMap);
     if (WARD_ICONS.ward_observer) wardImg.observer.src = WARD_ICONS.ward_observer;
     if (WARD_ICONS.ward_sentry) wardImg.sentry.src = WARD_ICONS.ward_sentry;
 
-    // Static icon buttons & legend
-    document.getElementById("jumpHint").innerHTML = `${ICO.play}<span>Click card &rarr; t&minus;5s replay</span>`;
     document.getElementById("btnTypeObs").innerHTML = `${wardAvatarHtml("observer")}<span>Obs</span>`;
     document.getElementById("btnTypeSen").innerHTML = `${wardAvatarHtml("sentry")}<span>Sen</span>`;
     document.getElementById("legendRow").innerHTML = `
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2.5">
         <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 2)}Rad</span>
         <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 3)}Dire</span>
-        <span class="inline-flex items-center gap-1">${wardAvatarHtml("sentry")}Sentry</span>
-        <span class="inline-flex items-center gap-1"><span class="inline-block w-3 h-0.5" style="background:#fde047"></span>Spotting hero</span>
-        <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#4ade80"></span><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#fb7185"></span>Creeps</span>
-        <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="border:1.5px solid #c084fc;background:rgba(168,85,247,0.25)"></span>Smoked</span>
+        <span class="inline-flex items-center gap-1">${wardAvatarHtml("sentry")}Sen</span>
+        <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#fde047"></span>Spot</span>
+        <span class="inline-flex items-center gap-0.5"><span class="inline-block w-2 h-2 rounded-full" style="background:#4ade80"></span><span class="inline-block w-2 h-2 rounded-full" style="background:#fb7185"></span>Creeps</span>
       </div>
     `;
 
-    // Normalize matches & build team directory
     const teamMap = new Map();
     for (const m of (INDEX.matches || [])) {
       m._rName = m.meta?.radiant_name || "Radiant";
@@ -2390,19 +2441,17 @@ window.addEventListener("resize", drawMap);
     }
     teamList = [...teamMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-    // Populate Team Dropdown
     const teamSel = document.getElementById("teamSelect");
     teamSel.innerHTML = [
       `<option value="all">All Teams (${INDEX.matches.length} maps)</option>`,
       ...teamList.map(t => `<option value="${esc(t.slug)}">${esc(t.name)} (${t.count}m)</option>`),
     ].join("");
 
-    // Update live pill
     const meta = INDEX.meta || {};
     const pill = document.getElementById("wards-live-pill");
     if (pill) {
       pill.textContent = `DL30 Wards • ${meta.total_maps || 0}/${meta.total_dl30_maps || meta.total_maps || 0}m • ${DL30.fmtUpdated(meta.updated_at)}`;
-      pill.title = `${meta.total_maps || 0} of ${meta.total_dl30_maps || 0} DreamLeague S30 maps parsed (${meta.pending_maps || 0} queued for next hourly sync)`;
+      pill.title = `${meta.total_maps || 0} of ${meta.total_dl30_maps || 0} DreamLeague S30 maps parsed (${meta.pending_maps || 0} queued for hourly sync)`;
     }
 
     if (!INDEX.matches.length) {
@@ -2410,38 +2459,33 @@ window.addEventListener("resize", drawMap);
       return;
     }
 
-    // Resolve URL deep links (?team=<slug>&match=<id>)
     const qp = DL30.getUrlParams();
     const reqTeam = qp.get("team");
     const reqMatch = qp.get("match");
 
-    if (reqTeam && teamMap.has(reqTeam)) {
-      state.teamSlug = reqTeam;
-    } else if (reqTeam) {
-      const b = document.getElementById("pendingBanner");
-      document.getElementById("pendingBannerText").textContent = `No parsed warding replays yet for team "${reqTeam}" — queued for the hourly replay sync. Showing latest parsed DL30 map instead.`;
-      b.classList.remove("hidden");
+    if (reqTeam && teamMap.has(reqTeam)) state.teamSlug = reqTeam;
+    else if (reqTeam) {
+      document.getElementById("pendingBannerText").textContent = `No parsed warding replays yet for "${reqTeam}" — queued for hourly sync. Showing latest parsed map.`;
+      document.getElementById("pendingBanner").classList.remove("hidden");
     }
+
+    updateZoomUi();
+    syncWardTypePills();
+    fitMapSquare();
 
     if (reqMatch && matchById.has(reqMatch)) {
       const target = getMatchById(reqMatch);
-      if (state.teamSlug !== "all" && target._rSlug !== state.teamSlug && target._dSlug !== state.teamSlug) {
-        state.teamSlug = "all";
-      }
-      updateZoomUi();
-      syncWardTypePills();
+      if (state.teamSlug !== "all" && target._rSlug !== state.teamSlug && target._dSlug !== state.teamSlug) state.teamSlug = "all";
       await openSingleMatch(reqMatch, true);
     } else {
       if (reqMatch) {
-        const b = document.getElementById("pendingBanner");
-        document.getElementById("pendingBannerText").textContent = `Replay #${reqMatch} is queued for the next hourly ward sync — showing latest parsed map instead.`;
-        b.classList.remove("hidden");
+        document.getElementById("pendingBannerText").textContent = `Replay #${reqMatch} is queued for hourly ward sync — showing latest parsed map.`;
+        document.getElementById("pendingBanner").classList.remove("hidden");
       }
       const list = teamFilteredMatches();
-      updateZoomUi();
-      syncWardTypePills();
       if (list.length) await openSingleMatch(list[0].match_id, true);
     }
+    fitMapSquare();
   } catch (err) {
     console.error(err);
     document.getElementById("wards-live-pill").textContent = "Load error";

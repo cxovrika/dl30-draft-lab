@@ -1113,7 +1113,7 @@ def rebuild_index(cache: dict[str, Any]) -> dict[str, Any]:
         drop_keys = {
             "spot_pings", "placed_tick", "end_tick", "z", "region", "survival_pct",
             "first_revealed_s", "reveal_to_kill_s", "hidden_in_circle_s", "smoked_in_circle_s",
-            "deward_sentry_idx", "deward_reasons",
+            "deward_sentry_idx",
         }
         slim_wards = []
         for w in data.get("wards", []):
