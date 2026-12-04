@@ -237,18 +237,24 @@
         <!-- 2. ACTIVE LENS LIST + ALWAYS-VISIBLE HERO/PLAYER FILTER -->
         <div class="flex-1 min-h-[240px] lg:min-h-0 flex flex-col bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
           <div class="shrink-0 px-2.5 py-1.5 border-b border-[var(--border)] space-y-1">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-2">
               <div id="activeLensTitle" class="font-semibold text-xs inline-flex items-center gap-1.5 text-[var(--foreground)] min-w-0 truncate"></div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <div id="listWardTypeBar" class="inline-flex items-center gap-0.5 text-[10px]" title="Filter list &amp; map by ward type">
-                  <button data-wtype="all" class="px-1.5 py-0.5 rounded border font-medium pill-active">All</button>
-                  <button data-wtype="observer" id="btnListTypeObs" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Obs</button>
-                  <button data-wtype="sentry" id="btnListTypeSen" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Sen</button>
-                </div>
-                <div class="flex items-center gap-1">
-                  <input id="searchBox" type="text" placeholder="Filter hero / player…" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-0.5 text-[11px] w-32 sm:w-36 focus:outline-none focus:border-[var(--primary)]" />
-                  <button id="btnClearSearch" class="hidden px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-[10px] font-mono" title="Clear filter">✕</button>
-                </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <input id="searchBox" type="text" placeholder="Filter hero / player…" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-0.5 text-[11px] w-32 sm:w-36 focus:outline-none focus:border-[var(--primary)]" />
+                <button id="btnClearSearch" class="hidden px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-[10px] font-mono" title="Clear filter">✕</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+              <div id="listSideBar" class="inline-flex items-center gap-0.5" title="Filter wards by map side (Radiant vs Dire) without changing top team selection">
+                <span class="text-[var(--muted-foreground)] mr-0.5">Side:</span>
+                <button data-side="all" class="px-1.5 py-0.5 rounded border font-medium pill-active">Both</button>
+                <button data-side="rad" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#34d399"></span>Rad</button>
+                <button data-side="dire" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#f87171"></span>Dire</button>
+              </div>
+              <div id="listWardTypeBar" class="inline-flex items-center gap-0.5" title="Filter list &amp; map by ward type">
+                <button data-wtype="all" class="px-1.5 py-0.5 rounded border font-medium pill-active">All</button>
+                <button data-wtype="observer" id="btnListTypeObs" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Obs</button>
+                <button data-wtype="sentry" id="btnListTypeSen" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Sen</button>
               </div>
             </div>
             <!-- Clear Column Header Row -->
@@ -370,6 +376,7 @@ const state = {
   firstSubTab: "common",
   mapMode: "live",
   wardType: "all",
+  sideFilter: "all",
   phase: "all",
   search: "",
   showVision: true,
@@ -813,6 +820,18 @@ function matchesFocusTeam(teamName) {
   return teamName === state.focusTeam;
 }
 
+function matchesSideFilter(w) {
+  if (state.sideFilter === "rad") return w.team === 2;
+  if (state.sideFilter === "dire") return w.team === 3;
+  return true;
+}
+
+function clusterMatchesSide(c) {
+  if (state.sideFilter === "rad") return c.sideLetter === "R";
+  if (state.sideFilter === "dire") return c.sideLetter === "D";
+  return true;
+}
+
 function matchesSearch(w, q) {
   if (!q) return true;
   const hay = `${w.player_name} ${w.placer} ${w.team_name} ${w.elevation} ${w.near_gate || ""} ${w.outcome} ${describeMapZone(w)}`.toLowerCase();
@@ -838,7 +857,7 @@ function scopeWards() {
 
 function filteredMapWards() {
   if (state.selectedCluster && state.mapMode === "static") {
-    return state.selectedCluster.members.filter(w => w.x != null && w.y != null);
+    return state.selectedCluster.members.filter(w => w.x != null && w.y != null && matchesSideFilter(w));
   }
   const liveOn = isLiveActive();
   const replayM = liveOn ? activeReplayMatch() : null;
@@ -853,6 +872,7 @@ function filteredMapWards() {
     if (w.x == null || w.y == null) return false;
     const isSelLive = liveOn && wardKey(w) === state.selectedWardKey;
     if (!isSelLive && state.wardType !== "all" && w.type !== state.wardType) return false;
+    if (!isSelLive && !liveOn && !matchesSideFilter(w)) return false;
     if (!isSelLive && !matchesSearch(w, q)) return false;
     if (liveOn) {
       const t = state.liveTime;
@@ -1247,21 +1267,24 @@ function renderCueDeck() {
     .sort((a, b) => (b.spotted_s || 0) - (a.spotted_s || 0));
   const hotspotsAll = computeHotspots(wards);
 
-  // Apply always-visible ward-type (All/Obs/Sen) & hero/player/zone filter across lenses!
+  // Apply always-visible side (Both/Rad/Dire), ward-type (All/Obs/Sen) & hero/player/zone filters across lenses!
   const wtMatch = w => state.wardType === "all" || w.type === state.wardType;
-  const firstList = firstListAll.filter(w => wtMatch(w) && matchesSearch(w, q));
-  const firstHotspots = firstHotspotsAll.filter(c => (state.wardType === "all" || c.wardType === state.wardType) && clusterMatchesSearch(c, q));
-  const visionList = q ? visionListAll.filter(w => matchesSearch(w, q)) : visionListAll;
-  const killList = q ? killListAll.filter(w => matchesSearch(w, q)) : killListAll;
-  const fastDewards = q ? fastDewardsAll.filter(w => matchesSearch(w, q)) : fastDewardsAll;
-  const sneakyList = q ? sneakyListAll.filter(w => matchesSearch(w, q)) : sneakyListAll;
-  const gateList = q ? gateListAll.filter(w => matchesSearch(w, q)) : gateListAll;
+  const firstList = firstListAll.filter(w => matchesSideFilter(w) && wtMatch(w) && matchesSearch(w, q));
+  const firstHotspots = firstHotspotsAll.filter(c => clusterMatchesSide(c) && (state.wardType === "all" || c.wardType === state.wardType) && clusterMatchesSearch(c, q));
+  const visionList = [...obs]
+    .filter(w => (w.spotted_s || 0) > 0 && matchesSideFilter(w) && matchesSearch(w, q))
+    .sort((a, b) => (b.spotted_s || 0) - (a.spotted_s || 0) || (b.spotted_count || 0) - (a.spotted_count || 0))
+    .slice(0, 25);
+  const killList = killListAll.filter(w => matchesSideFilter(w) && matchesSearch(w, q));
+  const fastDewards = fastDewardsAll.filter(w => matchesSideFilter(w) && matchesSearch(w, q));
+  const sneakyList = sneakyListAll.filter(w => matchesSideFilter(w) && matchesSearch(w, q));
+  const gateList = gateListAll.filter(w => matchesSideFilter(w) && matchesSearch(w, q));
   const gateShownRows = gateList.filter(w => state.wardType === "all" ? true : w.type === state.wardType);
-  const hotspots = q ? hotspotsAll.filter(c => clusterMatchesSearch(c, q)) : hotspotsAll;
+  const hotspots = hotspotsAll.filter(c => clusterMatchesSide(c) && clusterMatchesSearch(c, q));
   const allScope = wards.filter(w => w.x != null && w.y != null && wtMatch(w));
-  const allFiltered = q ? allScope.filter(w => matchesSearch(w, q)) : allScope;
+  const allFiltered = allScope.filter(w => matchesSideFilter(w) && matchesSearch(w, q));
 
-  const isSubFiltered = Boolean(q) || state.wardType !== "all";
+  const isSubFiltered = Boolean(q) || state.wardType !== "all" || state.sideFilter !== "all";
   const fmtCnt = (shown, total) => (isSubFiltered && shown !== total) ? `${shown}/${total}` : `${shown}`;
 
   // Clear active lens heading connecting the active Brief card / chip above to the list below
@@ -1532,6 +1555,7 @@ function renderCueDeck() {
     for (const m of activeMatches()) {
       for (const b of (m.blackouts || [])) {
         if (!matchesFocusTeam(b.team_name)) continue;
+        if (!matchesSideFilter(b)) continue;
         if (q && !`${b.team_name} ${m._shortMatch}`.toLowerCase().includes(q)) continue;
         blackouts.push({ ...b, match_id: m.match_id, shortMatch: m._shortMatch });
       }
@@ -1539,6 +1563,7 @@ function renderCueDeck() {
     const byPlayer = new Map();
     for (const w of wards) {
       if (!w.player_name) continue;
+      if (!matchesSideFilter(w)) continue;
       if (q && !matchesSearch(w, q)) continue;
       const pk = `${w.team_name}|${w.player_name}`;
       if (!byPlayer.has(pk)) {
@@ -1553,8 +1578,12 @@ function renderCueDeck() {
     for (const m of activeMatches()) {
       const nameByNpc = new Map(m.players.map(p => [p.hero_npc, p.player_name]));
       const teamByNpc = new Map(m.players.map(p => [p.hero_npc, p.team === 2 ? m._rName : m._dName]));
+      const sideByNpc = new Map(m.players.map(p => [p.hero_npc, p.team]));
       for (const w of m.wards) {
         if (w.outcome === "killed" && w.type === "observer" && w.killer_npc) {
+          const kSide = sideByNpc.get(w.killer_npc);
+          if (state.sideFilter === "rad" && kSide !== 2) continue;
+          if (state.sideFilter === "dire" && kSide !== 3) continue;
           const rec = byPlayer.get(`${teamByNpc.get(w.killer_npc)}|${nameByNpc.get(w.killer_npc)}`);
           if (rec) rec.dewards++;
         }
@@ -2252,8 +2281,8 @@ function drawMap() {
   if (!isLive && state.showClusters) {
     const useFirstClusters = state.scope === "all" && (state.phase === "first" || (state.activeCue === "first" && state.firstSubTab === "common") || Boolean(state.selectedCluster?.isFirstCluster));
     const clusterList = useFirstClusters
-      ? computeFirstWardHotspots(scopeWards()).filter(c => state.wardType === "all" || c.wardType === state.wardType).slice(0, 40)
-      : computeHotspots(scopeWards()).slice(0, 40);
+      ? computeFirstWardHotspots(scopeWards()).filter(c => clusterMatchesSide(c) && (state.wardType === "all" || c.wardType === state.wardType)).slice(0, 40)
+      : computeHotspots(scopeWards()).filter(c => clusterMatchesSide(c)).slice(0, 40);
     for (const c of clusterList) {
       const [nx, ny] = worldToNorm(c.x, c.y);
       const cx = nx * size, cy = ny * size;
@@ -2931,6 +2960,7 @@ function syncUrl() {
     lens: state.activeCue !== defaultLens ? state.activeCue : null,
     sub: (state.activeCue === "first" && isTeamScout && state.firstSubTab === "list") ? "list" : null,
     wtype: state.wardType !== "all" ? state.wardType : null,
+    side: state.sideFilter !== "all" ? state.sideFilter : null,
     phase: (!liveOn && state.phase !== "all") ? state.phase : null,
     fog: (liveOn && state.fogMode !== "both") ? state.fogMode : null,
     q: state.search.trim() ? state.search.trim() : null,
@@ -3095,6 +3125,13 @@ function syncMapModePills() {
 function syncWardTypePills() {
   document.querySelectorAll("#wardTypeBar button[data-wtype], #listWardTypeBar button[data-wtype]").forEach(b => {
     const act = b.dataset.wtype === state.wardType;
+    b.classList.toggle("pill-active", act);
+    b.classList.toggle("pill-idle", !act);
+  });
+}
+function syncSidePills() {
+  document.querySelectorAll("#listSideBar button[data-side]").forEach(b => {
+    const act = b.dataset.side === state.sideFilter;
     b.classList.toggle("pill-active", act);
     b.classList.toggle("pill-idle", !act);
   });
@@ -3278,6 +3315,15 @@ document.querySelectorAll("#mapViewModeBar button[data-mapmode]").forEach(btn =>
 document.querySelectorAll("#wardTypeBar button[data-wtype], #listWardTypeBar button[data-wtype]").forEach(btn => {
   btn.addEventListener("click", () => { state.wardType = btn.dataset.wtype; syncWardTypePills(); syncUrl(); updateAll(); });
 });
+document.querySelectorAll("#listSideBar button[data-side]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.sideFilter = btn.dataset.side;
+    if (state.selectedCluster && !clusterMatchesSide(state.selectedCluster)) state.selectedCluster = null;
+    syncSidePills();
+    syncUrl();
+    updateAll();
+  });
+});
 document.querySelectorAll("#phaseBtns button[data-phase]").forEach(btn => {
   btn.addEventListener("click", () => {
     state.phase = btn.dataset.phase;
@@ -3429,6 +3475,7 @@ window.addEventListener("resize", fitMapSquare);
     const reqLens = qp.get("lens");
     const reqSub = qp.get("sub");
     const reqWtype = qp.get("wtype");
+    const reqSide = qp.get("side");
     const reqPhase = qp.get("phase");
     const reqFog = qp.get("fog");
     const reqQ = qp.get("q");
@@ -3468,11 +3515,13 @@ window.addEventListener("resize", fitMapSquare);
     }
     if (reqFog && ["both", "2", "3", "off"].includes(reqFog)) state.fogMode = reqFog;
     if (reqWtype && ["all", "observer", "sentry"].includes(reqWtype)) state.wardType = reqWtype;
+    if (reqSide && ["all", "rad", "dire"].includes(reqSide)) state.sideFilter = reqSide;
     if (reqPhase && ["all", "first", "opening", "laning", "mid", "late"].includes(reqPhase)) state.phase = reqPhase;
 
     updateZoomUi();
     syncFogPills();
     syncWardTypePills();
+    syncSidePills();
     fitMapSquare();
 
     const validLenses = ["first", "tendencies", "vision", "sneaky", "kills", "dewards", "gates", "players", "all"];
