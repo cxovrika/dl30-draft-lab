@@ -32,6 +32,11 @@
       border-color: var(--primary);
       background: color-mix(in srgb, var(--primary) 8%, var(--background));
     }
+    .brief-tile-active {
+      border-color: var(--primary) !important;
+      background: color-mix(in srgb, var(--primary) 15%, var(--background)) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+    }
     .ward-row {
       transition: background-color 90ms ease;
       border-left: 3px solid transparent;
@@ -91,24 +96,29 @@
       <button id="btnDismissPending" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-mono">✕</button>
     </div>
 
-    <!-- COMPACT TEAM + MATCH SELECTOR STRIP -->
+    <!-- COMPACT TEAM + SCOPE MODE SELECTOR STRIP -->
     <section class="shrink-0 bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
         <span id="teamLogoSlot" class="inline-flex items-center shrink-0"></span>
         <select id="teamSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] font-semibold text-xs max-w-[195px]"></select>
-        <select id="matchSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium text-xs max-w-[340px]"></select>
+        <div id="scopeModeBar" class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--background)] p-0.5 text-[11px]">
+          <button data-smode="team" id="btnScopeTeam" class="px-2 py-0.5 rounded font-semibold pill-active" title="Scout all or last N parsed maps for the selected team">Team Scout</button>
+          <button data-smode="match" id="btnScopeMatch" class="px-2 py-0.5 rounded font-medium pill-idle border-transparent" title="Inspect one concrete match in detail">Single Match</button>
+        </div>
+        <select id="lastNSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium text-xs" title="Limit Team Scout to the most recent N parsed matches"></select>
+        <select id="matchSelect" class="hidden px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-medium text-xs max-w-[330px]"></select>
         <div id="focusTeamBar" class="flex flex-wrap items-center gap-1"></div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <span id="scopeMeta" class="font-mono text-[11px] text-[var(--muted-foreground)] hidden xl:inline"></span>
-        <a id="btnScoutTeam" href="./index.html" class="hidden px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-medium text-xs whitespace-nowrap">Team Scout →</a>
+        <a id="btnScoutTeam" href="./index.html" class="hidden px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-medium text-xs whitespace-nowrap">Draft Scout →</a>
       </div>
     </section>
 
     <!-- MAIN 2-COLUMN COCKPIT (HIGH-RES MAP LEFT, ACTIONABLE PREP BRIEF -> WARD LIST -> DETAIL DRAWER RIGHT) -->
     <section class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
 
-      <!-- LEFT COLUMN: HIGH-RES MAP STAGE + INTERACTIVE TIMELINE SCRUBBER -->
+      <!-- LEFT COLUMN: MAP TOOLBAR -> PLAYBACK / PHASE CONTROLS -> HIGH-RES MAP STAGE -->
       <div class="lg:col-span-7 flex flex-col gap-1.5 min-h-0 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2">
 
         <!-- Single-Row Compact Map Toolbar -->
@@ -142,6 +152,40 @@
           </div>
         </div>
 
+        <!-- VIDEO-STYLE TIMELINE SCRUBBER DOCK (ABOVE MAP) -->
+        <div id="playbackBar" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 space-y-1 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1">
+              <button id="btnPlay" class="px-2.5 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Play</button>
+              <button id="btnBack5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
+              <button id="btnFwd5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
+              <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Playback speed">
+                <option value="1">1&times;</option>
+                <option value="2" selected>2&times;</option>
+                <option value="4">4&times;</option>
+                <option value="8">8&times;</option>
+              </select>
+              <select id="trailSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Hero movement trail length">
+                <option value="5">Trail 5s</option>
+                <option value="10" selected>Trail 10s</option>
+                <option value="15">Trail 15s</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="liveReplayMatchPill" class="hidden px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-mono text-[10px]" title="Playing ward replay while keeping your dropdown scope intact — click to return to Static Overlay"></button>
+              <span id="replayLoadingBadge" class="hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[10px]">Loading replay…</span>
+              <span id="dayNightBadge" class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)]">☀ Day</span>
+              <span class="font-mono text-xs font-semibold tabular-nums">
+                <span id="liveClock" class="text-[var(--primary)]">0:00</span><span id="liveDur" class="text-[var(--muted-foreground)] font-normal"> / 40:00</span>
+              </span>
+            </div>
+          </div>
+          <div id="scrubberWrap" class="relative w-full h-6 select-none">
+            <canvas id="timelineScrubber" class="w-full h-full rounded cursor-pointer"></canvas>
+            <div id="scrubTip" class="pointer-events-none hidden absolute top-6 z-20 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--foreground)] shadow whitespace-nowrap">0:00</div>
+          </div>
+        </div>
+
         <!-- Static Overlay Phase Controls -->
         <div id="phaseFilterBar" class="hidden shrink-0 flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
           <div id="phaseBtns" class="flex flex-wrap items-center gap-1">
@@ -172,67 +216,33 @@
           </div>
         </div>
 
-        <!-- VIDEO-STYLE TIMELINE SCRUBBER DOCK -->
-        <div id="playbackBar" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 space-y-1.5 text-xs">
-          <div id="scrubberWrap" class="relative w-full h-6 select-none">
-            <canvas id="timelineScrubber" class="w-full h-full rounded cursor-pointer"></canvas>
-            <div id="scrubTip" class="pointer-events-none hidden absolute -top-6 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--foreground)] shadow whitespace-nowrap">0:00</div>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div class="flex items-center gap-1">
-              <button id="btnPlay" class="px-2.5 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Play</button>
-              <button id="btnBack5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
-              <button id="btnFwd5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
-              <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Playback speed">
-                <option value="1">1&times;</option>
-                <option value="2" selected>2&times;</option>
-                <option value="4">4&times;</option>
-                <option value="8">8&times;</option>
-              </select>
-              <select id="trailSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Hero movement trail length">
-                <option value="5">Trail 5s</option>
-                <option value="10" selected>Trail 10s</option>
-                <option value="15">Trail 15s</option>
-              </select>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button id="liveReplayMatchPill" class="hidden px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-mono text-[10px]" title="Playing ward replay while keeping your dropdown scope intact — click to return to Static Overlay"></button>
-              <span id="replayLoadingBadge" class="hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[10px]">Loading replay…</span>
-              <span id="dayNightBadge" class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)]">☀ Day</span>
-              <span class="font-mono text-xs font-semibold tabular-nums">
-                <span id="liveClock" class="text-[var(--primary)]">0:00</span><span id="liveDur" class="text-[var(--muted-foreground)] font-normal"> / 40:00</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
       </div>
 
-      <!-- RIGHT COLUMN: NATURAL TOP-TO-BOTTOM FLOW: 1) PREP BRIEF -> 2) ICON TABS & WARD LIST -> 3) SELECTED WARD DETAIL -->
+      <!-- RIGHT COLUMN: NATURAL TOP-TO-BOTTOM FLOW: 1) PREP BRIEF (ALL LENSES) -> 2) ACTIVE LIST + ALWAYS-ON FILTER -> 3) SELECTED WARD DETAIL -->
       <div class="lg:col-span-5 flex flex-col gap-2 min-h-0">
 
-        <!-- 1. ACTIONABLE OPPONENT PREP BRIEF (Concrete habits, tricks & weaknesses — NO raw averages!) -->
+        <!-- 1. UNIFIED PREP BRIEF (5 PRIMARY CARDS + SUBTLE SECONDARY LENS CHIPS — STRICT SINGLE SCOPE!) -->
         <div id="prepBriefBox" class="shrink-0 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 space-y-1.5 text-xs"></div>
 
-        <!-- 2. ICON-LABELED TABS + CLEAR 3-COLUMN WARD LIST -->
+        <!-- 2. ACTIVE LENS LIST + ALWAYS-VISIBLE HERO/PLAYER FILTER -->
         <div class="flex-1 min-h-[240px] lg:min-h-0 flex flex-col bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-          <div class="shrink-0 px-2 py-1.5 border-b border-[var(--border)] space-y-1">
-            <div class="flex flex-wrap items-center justify-between gap-1">
-              <div id="cueTabBar" class="flex flex-wrap items-center gap-1 text-[11px]">
-                <button data-cue="first" id="tabFirst" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Each team's first 2 observers &amp; first 2 sentries (minute-0 setup &amp; camp blocks)"></button>
-                <button data-cue="tendencies" id="tabTendencies" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Repeated ward locations to pre-sentry"></button>
-                <button data-cue="kills" id="tabKills" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Observer wards that spotted an enemy right before a kill"></button>
-                <button data-cue="vision" id="tabVision" class="px-2 py-0.5 rounded border font-medium pill-active inline-flex items-center gap-1" title="Observer wards that revealed enemies for the longest total time"></button>
-                <button data-cue="sneaky" id="tabSneaky" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Unusual wards: Quelling Blade/Tango tree cuts, off-cliff hidden spots, or smoked deep wards"></button>
-                <button data-cue="dewards" id="tabDewards" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Wards killed within 45s — habits you can punish"></button>
-                <button data-cue="gates" id="tabGates" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Twin Gate observer &amp; sentry control"></button>
-                <button data-cue="players" id="tabPlayers" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Who wards, who dewards, and vision blackout windows"></button>
-                <button data-cue="all" id="tabAll" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1" title="Search all observers &amp; sentries in view"></button>
+          <div class="shrink-0 px-2.5 py-1.5 border-b border-[var(--border)] space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div id="activeLensTitle" class="font-semibold text-xs inline-flex items-center gap-1.5 text-[var(--foreground)] min-w-0 truncate"></div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div id="listWardTypeBar" class="inline-flex items-center gap-0.5 text-[10px]" title="Filter list &amp; map by ward type">
+                  <button data-wtype="all" class="px-1.5 py-0.5 rounded border font-medium pill-active">All</button>
+                  <button data-wtype="observer" id="btnListTypeObs" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Obs</button>
+                  <button data-wtype="sentry" id="btnListTypeSen" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Sen</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <input id="searchBox" type="text" placeholder="Filter hero / player…" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-0.5 text-[11px] w-32 sm:w-36 focus:outline-none focus:border-[var(--primary)]" />
+                  <button id="btnClearSearch" class="hidden px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-[10px] font-mono" title="Clear filter">✕</button>
+                </div>
               </div>
-              <input id="searchBox" type="text" placeholder="Filter hero/player…" class="hidden bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-0.5 text-[11px] w-32 focus:outline-none focus:border-[var(--primary)]" />
             </div>
             <!-- Clear Column Header Row -->
-            <div id="listColHeader" class="flex items-center justify-between gap-2 px-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+            <div id="listColHeader" class="flex items-center justify-between gap-2 px-0.5 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
               <span>Placer &amp; Time</span>
               <div class="flex items-center gap-3">
                 <span id="colWhyLabel">Why It Mattered</span>
@@ -311,6 +321,7 @@ wardImg.sentry.onload = () => drawMap();
 const state = {
   teamSlug: "all",
   scope: "all",
+  lastN: 0,
   replayMatchId: null,
   focusTeam: "all",
   activeCue: "vision",
@@ -355,7 +366,10 @@ function teamFilteredMatches() {
 }
 function activeMatches() {
   if (!INDEX) return [];
-  if (state.scope === "all") return teamFilteredMatches();
+  if (state.scope === "all") {
+    const list = teamFilteredMatches();
+    return state.lastN > 0 ? list.slice(0, state.lastN) : list;
+  }
   const m = getMatchById(state.scope);
   return m ? [m] : [];
 }
@@ -746,11 +760,32 @@ function crossGameFirstWards() {
   return out;
 }
 
+function matchesFocusTeam(teamName) {
+  if (state.focusTeam === "all") return true;
+  if (state.focusTeam === "__opp__") {
+    const rec = teamList.find(t => t.slug === state.teamSlug);
+    return rec ? teamName !== rec.name : true;
+  }
+  return teamName === state.focusTeam;
+}
+
+function matchesSearch(w, q) {
+  if (!q) return true;
+  const hay = `${w.player_name} ${w.placer} ${w.team_name} ${w.elevation} ${w.near_gate || ""} ${w.outcome} ${describeMapZone(w)}`.toLowerCase();
+  return hay.includes(q);
+}
+
+function clusterMatchesSearch(c, q) {
+  if (!q) return true;
+  const hay = `${c.zone} ${c.teamName} ${c.wardType || ""} ${c.members.map(m => `${m.player_name} ${m.placer}`).join(" ")}`.toLowerCase();
+  return hay.includes(q);
+}
+
 function scopeWards() {
   const out = [];
   for (const m of activeMatches()) {
     for (const w of m.wards) {
-      if (state.focusTeam !== "all" && w.team_name !== state.focusTeam) continue;
+      if (!matchesFocusTeam(w.team_name)) continue;
       out.push(w);
     }
   }
@@ -766,17 +801,15 @@ function filteredMapWards() {
   // In Live Replay, render wards from the playing match (showing both teams when dropdown scope is All Maps so enemy dewards are visible)
   const base = liveOn
     ? (state.scope !== "all" && state.focusTeam !== "all"
-        ? replayM.wards.filter(w => w.team_name === state.focusTeam)
+        ? replayM.wards.filter(w => matchesFocusTeam(w.team_name))
         : replayM.wards)
     : scopeWards();
   const q = state.search.trim().toLowerCase();
   return base.filter(w => {
     if (w.x == null || w.y == null) return false;
-    if (state.wardType !== "all" && w.type !== state.wardType) return false;
-    if (q) {
-      const hay = `${w.player_name} ${w.placer} ${w.team_name} ${w.elevation} ${w.near_gate || ""} ${w.outcome} ${describeMapZone(w)}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
+    const isSelLive = liveOn && wardKey(w) === state.selectedWardKey;
+    if (!isSelLive && state.wardType !== "all" && w.type !== state.wardType) return false;
+    if (!isSelLive && !matchesSearch(w, q)) return false;
     if (liveOn) {
       const t = state.liveTime;
       const dwDur = Math.max(3.6, 3.6 * state.speed);
@@ -854,10 +887,10 @@ function setLiveTime(sec) {
   drawMap();
 }
 
-async function jumpToWardReplay(w, customTime = null, autoPlay = true) {
+async function jumpToWardReplay(w, customTime = null, autoPlay = true, keepCluster = false) {
   state.replayMatchId = String(w._matchId);
   state.mapMode = "live";
-  state.selectedCluster = null;
+  if (!keepCluster) state.selectedCluster = null;
   state.selectedWardKey = wardKey(w);
   const m = getMatchById(w._matchId);
   state.maxTime = Math.ceil((m?.meta?.duration || 2400) / 10) * 10;
@@ -867,12 +900,9 @@ async function jumpToWardReplay(w, customTime = null, autoPlay = true) {
   state.liveTime = targetT;
   document.getElementById("liveClock").textContent = fmtSec(targetT);
 
-  if (state.wardType !== "all" && state.wardType !== w.type) {
-    state.wardType = "all";
-    syncWardTypePills();
-  }
   syncSelectors();
   syncMapModePills();
+  syncUrl();
   updateAll();
 
   await ensureFullMatch(w._matchId);
@@ -891,6 +921,7 @@ async function jumpToGameTime(matchId, startSec) {
   document.getElementById("liveClock").textContent = fmtSec(startSec);
   syncSelectors();
   syncMapModePills();
+  syncUrl();
   updateAll();
   await ensureFullMatch(matchId);
   if (activeReplayMatchId() === String(matchId) && state.mapMode === "live") startPlayback();
@@ -899,56 +930,53 @@ async function jumpToGameTime(matchId, startSec) {
 function setActiveCueTab(cueKey) {
   state.activeCue = cueKey;
   state.selectedCluster = null;
-  document.querySelectorAll("#cueTabBar button[data-cue]").forEach(b => {
-    const act = b.dataset.cue === cueKey;
-    b.classList.toggle("pill-active", act);
-    b.classList.toggle("pill-idle", !act);
-  });
+  syncUrl();
   updateAll();
 }
 
-// 1. ACTIONABLE OPPONENT PREP BRIEF (Concrete takeaways, zero raw averages!)
+// 1. UNIFIED PREP BRIEF (5 PRIMARY CARDS + SUBTLE SECONDARY LENS CHIPS — STRICT SINGLE SCOPE!)
 function renderPrepBrief() {
   const box = document.getElementById("prepBriefBox");
-  // Compute brief across ALL parsed maps of the selected team (if a team is selected),
-  // OR across the current active match/view if All Teams is selected.
+  const isTeamScout = state.scope === "all";
   const teamRec = teamList.find(t => t.slug === state.teamSlug);
-  let briefTitle = "Match Prep Brief";
-  let briefWards = scopeWards();
-  let briefMapCount = activeMatches().length;
+  const briefWards = scopeWards();
+  const briefMapCount = activeMatches().length;
+  let briefTitle = "";
   let briefLogoHtml = "";
 
-  if (teamRec) {
-    briefTitle = `${teamRec.name} Prep Brief`;
-    briefLogoHtml = DL30.teamLogo(teamRec.name, teamRec.tag, "w-5 h-5");
-    const teamMaps = teamFilteredMatches();
-    briefMapCount = teamMaps.length;
-    briefWards = [];
-    for (const m of teamMaps) {
-      for (const w of m.wards) {
-        if (w.team_name === teamRec.name) briefWards.push(w);
-      }
+  if (isTeamScout) {
+    if (teamRec) {
+      const focusSuffix = state.focusTeam === "__opp__" ? " Opponents" : (state.focusTeam === "all" ? " + Opponents" : "");
+      briefTitle = `${teamRec.name}${focusSuffix} — Team Scout`;
+      briefLogoHtml = DL30.teamLogo(teamRec.name, teamRec.tag, "w-5 h-5");
+    } else {
+      briefTitle = `DreamLeague S30 — Tournament Scout`;
     }
-  } else if (state.scope !== "all") {
-    const m = getMatchById(state.scope);
-    if (m) briefTitle = `${m._rTag} vs ${m._dTag} — Game Brief`;
   } else {
-    briefTitle = `DL30 Tournament Brief`;
+    const m = getMatchById(state.scope);
+    briefTitle = m ? `${m._rTag} vs ${m._dTag} — Single Match` : "Single Match";
+    if (teamRec) briefLogoHtml = DL30.teamLogo(teamRec.name, teamRec.tag, "w-5 h-5");
   }
 
   const obs = briefWards.filter(w => w.type === "observer");
   const hotspots = computeHotspots(briefWards);
+  const visionList = [...obs]
+    .filter(w => (w.spotted_s || 0) > 0)
+    .sort((a, b) => (b.spotted_s || 0) - (a.spotted_s || 0) || (b.spotted_count || 0) - (a.spotted_count || 0))
+    .slice(0, 25);
   const tricky = obs.filter(w => trickyReason(w) != null);
   const treeCuts = tricky.filter(w => w.tree_cut != null);
   const killWards = obs.filter(w => (w.led_kills || []).length > 0);
   const fastDw = obs.filter(w => w.outcome === "killed" && (w.life_s ?? 999) <= 45);
   const caughtPlacing = fastDw.filter(w => w.placer_visible === "visible").length;
+  const firstAll = briefWards.filter(w => w._isFirst);
   const firstObs = obs.filter(w => w._isFirst);
-  const firstHotspots = computeFirstWardHotspots(teamRec ? briefWards : crossGameFirstWards());
+  const firstHotspots = computeFirstWardHotspots(briefWards);
+  const gateObsCount = briefWards.filter(w => w.near_gate && w.type === "observer").length;
+  const allScopeCount = briefWards.filter(w => w.x != null && w.y != null && (state.wardType === "all" || w.type === state.wardType)).length;
   const smokedFirstMaps = new Set(firstObs.filter(w => w.smoked).map(w => w._matchId)).size;
-  const totalBriefMaps = Math.max(1, new Set(briefWards.map(w => w._matchId)).size);
+  const totalBriefMaps = Math.max(1, briefMapCount);
 
-  // Most common First 2 Obs zone
   const openZones = new Map();
   for (const w of firstObs) {
     const z = describeMapZone(w);
@@ -956,16 +984,24 @@ function renderPrepBrief() {
   }
   const topOpen = [...openZones.entries()].sort((a, b) => b[1] - a[1])[0];
 
-  // Top favorite spot description (all-game)
+  const topFirstSpot = firstHotspots[0];
+  const firstCardTitle = isTeamScout ? "Common First-2 Spots" : "Opening First 2 Wards";
+  const firstCardCount = isTeamScout ? firstHotspots.length : firstAll.length;
+  const firstCardSub = isTeamScout
+    ? (topFirstSpot
+        ? `${topFirstSpot.wardType === "observer" ? "Obs" : "Sen"}: <strong>${esc(topFirstSpot.zone)}</strong> (&times;${topFirstSpot.count} · ${topFirstSpot.sideLetter})${smokedFirstMaps ? ` · Lvl-1 Smoke ${smokedFirstMaps}/${totalBriefMaps}m` : ""}`
+        : (smokedFirstMaps ? `Lvl-1 Smoke ${smokedFirstMaps}/${totalBriefMaps}m${topOpen ? ` · Top: ${topOpen[0]}` : ""}` : (topOpen ? `Most used: ${topOpen[0]} (&times;${topOpen[1]})` : "Inspect opening obs &amp; camp sentries")))
+    : `${smokedFirstMaps ? "<strong>Lvl-1 Smoke</strong> · " : ""}${firstObs.length} opening obs · ${firstAll.length - firstObs.length} camp sentries`;
+
+  // Slot 1 in 2x2 grid: Common Spots (Team Scout) vs High Vision (Single Match)
   const topSpot = hotspots[0];
   const favSub = topSpot
     ? `Top: <strong>${esc(topSpot.zone)}</strong> (${phaseLabel(topSpot.phase)}, &times;${topSpot.count})`
-    : (topOpen ? `First 2: <strong>${esc(topOpen[0])}</strong> (&times;${topOpen[1]})` : "No repeated spots yet");
-
-  const topFirstSpot = firstHotspots[0];
-  const firstCommonSub = topFirstSpot
-    ? `${topFirstSpot.wardType === "observer" ? "Obs" : "Sen"}: <strong>${esc(topFirstSpot.zone)}</strong> (&times;${topFirstSpot.count} · ${topFirstSpot.sideLetter})${smokedFirstMaps ? ` · Lvl-1 Smoke ${smokedFirstMaps}/${totalBriefMaps}m` : ""}`
-    : (smokedFirstMaps ? `Lvl-1 Smoke ${smokedFirstMaps}/${totalBriefMaps}m${topOpen ? ` · Top zone: ${topOpen[0]}` : ""}` : (topOpen ? `Most used: ${topOpen[0]} (&times;${topOpen[1]})` : "Inspect opening obs &amp; camp sentries"));
+    : "No repeated spots in scope";
+  const topVis = visionList[0];
+  const visSub = topVis
+    ? `Top: <strong>${fmtCompactDur(topVis.spotted_s)}</strong> by ${esc(topVis.player_name)} @ ${topVis.placed_str}`
+    : "0 wards spotted enemies";
 
   const trickySub = treeCuts.length
     ? `<strong>${treeCuts.length} tree-cut</strong> · ${tricky.length - treeCuts.length} off-cliff hidden`
@@ -974,64 +1010,99 @@ function renderPrepBrief() {
   const topKillW = [...killWards].sort((a, b) => b.led_kills.length - a.led_kills.length)[0];
   const killSub = topKillW
     ? `<strong>${killWards.length} kill-setting obs</strong> (e.g. ${esc(topKillW.player_name)} @ ${topKillW.placed_str})`
-    : "0 kill-setting obs in view";
+    : "0 kill-setting obs in scope";
 
   const punishSub = fastDw.length
     ? `<strong>${fastDw.length} fast dewards</strong>${caughtPlacing ? ` (${caughtPlacing} caught placing)` : ""}`
     : "Clean survival — 0 instant dewards";
+
+  const actCls = key => state.activeCue === key ? "brief-tile-active" : "";
+  const slot1Key = isTeamScout ? "tendencies" : "vision";
+  const slot1Html = isTeamScout
+    ? `<div class="font-semibold inline-flex items-center gap-1" style="color:#fbbf24">${ICO.target}Common Spots <span class="font-mono text-[10px] opacity-85">(${hotspots.length})</span></div>
+       <div class="text-[10px] text-[var(--muted-foreground)] truncate">${favSub}</div>`
+    : `<div class="font-semibold inline-flex items-center gap-1" style="color:#4ade80">${ICO.eye}High Vision <span class="font-mono text-[10px] opacity-85">(${visionList.length})</span></div>
+       <div class="text-[10px] text-[var(--muted-foreground)] truncate">${visSub}</div>`;
+
+  // Smaller, less prominent secondary chips right inside the Prep Brief widget
+  const utilDefs = [
+    ...(isTeamScout ? [{ key: "vision", ico: ICO.eye, lbl: "High Vision", n: visionList.length, tip: "Observer wards that revealed enemies for the longest total time" }] : []),
+    { key: "gates", ico: ICO.gate, lbl: "Gates", n: gateObsCount, tip: "Twin Gate observer & sentry control" },
+    { key: "players", ico: ICO.users, lbl: "Players", n: null, tip: "Who wards, who dewards, and vision blackout windows" },
+    { key: "all", ico: ICO.list, lbl: "All", n: allScopeCount, tip: "All observers & sentries in scope" },
+  ];
+  const utilChipsHtml = utilDefs.map(u => {
+    const isAct = state.activeCue === u.key;
+    const cls = isAct
+      ? "pill-active"
+      : "border-[var(--card-border)] bg-[var(--background)]/70 text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]";
+    return `<button data-brief-act="${u.key}" class="px-1.5 py-0.5 rounded border text-[10px] font-medium inline-flex items-center gap-1 ${cls}" title="${esc(u.tip)}">${u.ico}<span>${u.lbl}${u.n != null ? ` (${u.n})` : ""}</span></button>`;
+  }).join("");
+
+  const totalTeamMaps = teamFilteredMatches().length;
+  const mapCountLabel = (isTeamScout && state.lastN > 0 && briefMapCount < totalTeamMaps)
+    ? `Last ${briefMapCount} of ${totalTeamMaps} maps`
+    : `${briefMapCount} map${briefMapCount === 1 ? "" : "s"}`;
 
   box.innerHTML = `
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-1.5 min-w-0">
         ${briefLogoHtml}
         <span class="font-bold text-xs truncate">${esc(briefTitle)}</span>
-        <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">(${briefMapCount} map${briefMapCount === 1 ? "" : "s"})</span>
+        <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">(${mapCountLabel})</span>
       </div>
     </div>
-    <button id="btnBriefFirstCommon" class="brief-tile w-full text-left px-2 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/[0.06] flex items-center justify-between gap-2 text-[11px]" title="Repeated spots specifically for First 2 Observers &amp; First 2 Sentries">
-      <span class="font-semibold inline-flex items-center gap-1 shrink-0 text-amber-300">${ICO.bolt}Common First-2 Spots <span class="font-mono text-[10px] opacity-85">(${firstHotspots.length})</span></span>
-      <span class="text-[10px] text-[var(--muted-foreground)] truncate">${firstCommonSub}</span>
+    <button data-brief-act="first" class="brief-tile ${actCls("first")} w-full text-left px-2 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/[0.06] flex items-center justify-between gap-2 text-[11px]" title="${isTeamScout ? "Repeated spots for First 2 Observers & First 2 Sentries across all maps in scope" : "Each team's First 2 Observers & First 2 Sentries in this match"}">
+      <span class="font-semibold inline-flex items-center gap-1 shrink-0 text-amber-300">${ICO.bolt}${firstCardTitle} <span class="font-mono text-[10px] opacity-85">(${firstCardCount})</span></span>
+      <span class="text-[10px] text-[var(--muted-foreground)] truncate">${firstCardSub}</span>
     </button>
     <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-      <button data-brief-act="tendencies" class="brief-tile text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
-        <div class="font-semibold inline-flex items-center gap-1" style="color:#fbbf24">${ICO.target}Common Spots <span class="font-mono text-[10px] opacity-80">(${hotspots.length})</span></div>
-        <div class="text-[10px] text-[var(--muted-foreground)] truncate">${favSub}</div>
+      <button data-brief-act="${slot1Key}" class="brief-tile ${actCls(slot1Key)} text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
+        ${slot1Html}
       </button>
-      <button data-brief-act="sneaky" class="brief-tile text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
-        <div class="font-semibold inline-flex items-center gap-1" style="color:#a3e635">${ICO.axe}Uncommon / Tricky <span class="font-mono text-[10px] opacity-80">(${tricky.length})</span></div>
+      <button data-brief-act="sneaky" class="brief-tile ${actCls("sneaky")} text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
+        <div class="font-semibold inline-flex items-center gap-1" style="color:#a3e635">${ICO.axe}Uncommon / Tricky <span class="font-mono text-[10px] opacity-85">(${tricky.length})</span></div>
         <div class="text-[10px] text-[var(--muted-foreground)] truncate">${trickySub}</div>
       </button>
-      <button data-brief-act="kills" class="brief-tile text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
-        <div class="font-semibold inline-flex items-center gap-1" style="color:#f59e0b">${ICO.sword}Dangerous Vision <span class="font-mono text-[10px] opacity-80">(${killWards.length})</span></div>
+      <button data-brief-act="kills" class="brief-tile ${actCls("kills")} text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
+        <div class="font-semibold inline-flex items-center gap-1" style="color:#f59e0b">${ICO.sword}Dangerous Vision <span class="font-mono text-[10px] opacity-85">(${killWards.length})</span></div>
         <div class="text-[10px] text-[var(--muted-foreground)] truncate">${killSub}</div>
       </button>
-      <button data-brief-act="dewards" class="brief-tile text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
-        <div class="font-semibold inline-flex items-center gap-1" style="color:#f87171">${ICO.skull}Punishable Habits <span class="font-mono text-[10px] opacity-80">(${fastDw.length})</span></div>
+      <button data-brief-act="dewards" class="brief-tile ${actCls("dewards")} text-left px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-0.5">
+        <div class="font-semibold inline-flex items-center gap-1" style="color:#f87171">${ICO.skull}Punishable Habits <span class="font-mono text-[10px] opacity-85">(${fastDw.length})</span></div>
         <div class="text-[10px] text-[var(--muted-foreground)] truncate">${punishSub}</div>
       </button>
+    </div>
+    <div class="pt-1 border-t border-[var(--card-border)] flex flex-wrap items-center gap-1">
+      <span class="text-[10px] text-[var(--muted-foreground)] mr-0.5">More:</span>
+      ${utilChipsHtml}
     </div>
   `;
 
   box.querySelectorAll("[data-brief-act]").forEach(btn => {
-    btn.addEventListener("click", () => setActiveCueTab(btn.dataset.briefAct));
-  });
-  const firstCommonBtn = document.getElementById("btnBriefFirstCommon");
-  if (firstCommonBtn) {
-    firstCommonBtn.addEventListener("click", () => {
-      stopPlayback();
-      state.firstSubTab = "common";
-      state.mapMode = "static";
-      state.phase = "first";
-      state.wardType = "all";
-      document.querySelectorAll("#phaseBtns button[data-phase]").forEach(b => {
-        b.classList.toggle("pill-active", b.dataset.phase === "first");
-        b.classList.toggle("pill-idle", b.dataset.phase !== "first");
-      });
-      syncMapModePills();
-      syncWardTypePills();
-      setActiveCueTab("first");
+    btn.addEventListener("click", () => {
+      const act = btn.dataset.briefAct;
+      if (act === "first") {
+        if (state.scope === "all") {
+          stopPlayback();
+          state.firstSubTab = "common";
+          state.mapMode = "static";
+          state.phase = "first";
+          syncPhasePills();
+          syncMapModePills();
+        } else {
+          state.firstSubTab = "list";
+        }
+      } else if (act === "tendencies") {
+        stopPlayback();
+        state.mapMode = "static";
+        state.phase = "all";
+        syncPhasePills();
+        syncMapModePills();
+      }
+      setActiveCueTab(act);
     });
-  }
+  });
 }
 
 // 2. CLEAN 3-COLUMN WARD ROW (Placer & Time | Plain-English Why | Lived)
@@ -1065,79 +1136,116 @@ function renderCompactWardRow(w, mode = "auto") {
 
 function renderCueDeck() {
   const deck = document.getElementById("cueDeck");
-  const searchBox = document.getElementById("searchBox");
+  const clearBtn = document.getElementById("btnClearSearch");
   const colHeader = document.getElementById("listColHeader");
   const colWhy = document.getElementById("colWhyLabel");
-  searchBox.classList.toggle("hidden", state.activeCue !== "all");
-  const hideColHdr = state.activeCue === "players" || state.activeCue === "tendencies" || (state.activeCue === "first" && state.firstSubTab === "common");
+  const lensTitle = document.getElementById("activeLensTitle");
+  const isTeamScout = state.scope === "all";
+  const q = state.search.trim().toLowerCase();
+  if (clearBtn) clearBtn.classList.toggle("hidden", !q);
+  const isFirstCommon = state.activeCue === "first" && isTeamScout && state.firstSubTab === "common";
+  const hideColHdr = state.activeCue === "players" || state.activeCue === "tendencies" || isFirstCommon;
   colHeader.classList.toggle("hidden", hideColHdr);
 
   const wards = scopeWards();
   const obs = wards.filter(w => w.type === "observer");
 
-  const firstList = wards.filter(w => w._isFirst)
+  const firstListAll = wards.filter(w => w._isFirst)
     .sort((a, b) => (a._matchId !== b._matchId ? b._matchId - a._matchId : (a.team - b.team || (a.type === "observer" ? 0 : 1) - (b.type === "observer" ? 0 : 1) || (a._firstRank || 9) - (b._firstRank || 9))));
-  const firstHotspots = computeFirstWardHotspots(crossGameFirstWards());
-  const visionList = [...obs]
+  const firstHotspotsAll = computeFirstWardHotspots(wards);
+  const visionListAll = [...obs]
     .filter(w => (w.spotted_s || 0) > 0)
     .sort((a, b) => (b.spotted_s || 0) - (a.spotted_s || 0) || (b.spotted_count || 0) - (a.spotted_count || 0))
     .slice(0, 25);
-  const killList = obs.filter(w => (w.led_kills || []).length > 0)
+  const killListAll = obs.filter(w => (w.led_kills || []).length > 0)
     .sort((a, b) => b.led_kills.length - a.led_kills.length || (b.spotted_s || 0) - (a.spotted_s || 0));
-  const fastDewards = obs.filter(w => w.outcome === "killed" && (w.life_s ?? 999) <= 45)
+  const fastDewardsAll = obs.filter(w => w.outcome === "killed" && (w.life_s ?? 999) <= 45)
     .sort((a, b) => (a.life_s ?? 999) - (b.life_s ?? 999));
-  const sneakyList = obs.filter(w => trickyReason(w) != null)
+  const sneakyListAll = obs.filter(w => trickyReason(w) != null)
     .sort((a, b) => (b.tree_cut ? 2 : (b.smoked ? 1 : 0)) - (a.tree_cut ? 2 : (a.smoked ? 1 : 0)) || (b.spotted_s || 0) - (a.spotted_s || 0));
-  const gateList = wards.filter(w => w.near_gate)
+  const gateListAll = wards.filter(w => w.near_gate)
     .sort((a, b) => (b.spotted_s || 0) - (a.spotted_s || 0));
-  const hotspots = computeHotspots(wards);
-  const q = state.search.trim().toLowerCase();
-  const allFiltered = wards.filter(w => {
-    if (w.x == null || w.y == null) return false;
-    if (state.wardType !== "all" && w.type !== state.wardType) return false;
-    if (q) {
-      const hay = `${w.player_name} ${w.placer} ${w.team_name} ${w.elevation} ${w.near_gate || ""} ${w.outcome} ${describeMapZone(w)}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+  const hotspotsAll = computeHotspots(wards);
 
-  // Icon-labeled tabs with live counts
-  const tabDefs = [
-    { id: "tabFirst", ico: ICO.bolt, lbl: "First 2", n: state.firstSubTab === "common" ? firstHotspots.length : firstList.length },
-    { id: "tabTendencies", ico: ICO.target, lbl: "Spots", n: hotspots.length },
-    { id: "tabKills", ico: ICO.sword, lbl: "Kills", n: killList.length },
-    { id: "tabVision", ico: ICO.eye, lbl: "High Vision", n: visionList.length },
-    { id: "tabSneaky", ico: ICO.axe, lbl: "Tricky", n: sneakyList.length },
-    { id: "tabDewards", ico: ICO.skull, lbl: "Punishable", n: fastDewards.length },
-    { id: "tabGates", ico: ICO.gate, lbl: "Gates", n: gateList.filter(w => w.type === "observer").length },
-    { id: "tabPlayers", ico: ICO.users, lbl: "Players", n: null },
-    { id: "tabAll", ico: ICO.list, lbl: "All", n: allFiltered.length },
-  ];
-  for (const td of tabDefs) {
-    const el = document.getElementById(td.id);
-    if (el) el.innerHTML = `${td.ico}<span>${td.lbl}${td.n != null ? ` (${td.n})` : ""}</span>`;
-  }
+  // Apply always-visible ward-type (All/Obs/Sen) & hero/player/zone filter across lenses!
+  const wtMatch = w => state.wardType === "all" || w.type === state.wardType;
+  const firstList = firstListAll.filter(w => wtMatch(w) && matchesSearch(w, q));
+  const firstHotspots = firstHotspotsAll.filter(c => (state.wardType === "all" || c.wardType === state.wardType) && clusterMatchesSearch(c, q));
+  const visionList = q ? visionListAll.filter(w => matchesSearch(w, q)) : visionListAll;
+  const killList = q ? killListAll.filter(w => matchesSearch(w, q)) : killListAll;
+  const fastDewards = q ? fastDewardsAll.filter(w => matchesSearch(w, q)) : fastDewardsAll;
+  const sneakyList = q ? sneakyListAll.filter(w => matchesSearch(w, q)) : sneakyListAll;
+  const gateList = q ? gateListAll.filter(w => matchesSearch(w, q)) : gateListAll;
+  const gateShownRows = gateList.filter(w => state.wardType === "all" ? true : w.type === state.wardType);
+  const hotspots = q ? hotspotsAll.filter(c => clusterMatchesSearch(c, q)) : hotspotsAll;
+  const allScope = wards.filter(w => w.x != null && w.y != null && wtMatch(w));
+  const allFiltered = q ? allScope.filter(w => matchesSearch(w, q)) : allScope;
+
+  const isSubFiltered = Boolean(q) || state.wardType !== "all";
+  const fmtCnt = (shown, total) => (isSubFiltered && shown !== total) ? `${shown}/${total}` : `${shown}`;
+
+  // Clear active lens heading connecting the active Brief card / chip above to the list below
+  const lensMap = {
+    first: { ico: ICO.bolt, col: "#fbbf24", lbl: isTeamScout ? (isFirstCommon ? `Common First-2 Spots (${fmtCnt(firstHotspots.length, firstHotspotsAll.length)})` : `First 2 Placements (${fmtCnt(firstList.length, firstListAll.length)})`) : `Opening First 2 Wards (${fmtCnt(firstList.length, firstListAll.length)})` },
+    tendencies: { ico: ICO.target, col: "#fbbf24", lbl: `Common Spots (${fmtCnt(hotspots.length, hotspotsAll.length)})` },
+    vision: { ico: ICO.eye, col: "#4ade80", lbl: `High Vision (${fmtCnt(visionList.length, visionListAll.length)})` },
+    sneaky: { ico: ICO.axe, col: "#a3e635", lbl: `Uncommon / Tricky (${fmtCnt(sneakyList.length, sneakyListAll.length)})` },
+    kills: { ico: ICO.sword, col: "#f59e0b", lbl: `Dangerous Vision (${fmtCnt(killList.length, killListAll.length)})` },
+    dewards: { ico: ICO.skull, col: "#f87171", lbl: `Punishable Habits (${fmtCnt(fastDewards.length, fastDewardsAll.length)})` },
+    gates: { ico: ICO.gate, col: "#c084fc", lbl: `Twin Gates (${fmtCnt(gateShownRows.length, gateListAll.length)})` },
+    players: { ico: ICO.users, col: "#93c5fd", lbl: "Players & Blackouts" },
+    all: { ico: ICO.list, col: "var(--foreground)", lbl: `All Wards (${fmtCnt(allFiltered.length, allScope.length)})` },
+  };
+  const lm = lensMap[state.activeCue] || lensMap.first;
+  if (lensTitle) lensTitle.innerHTML = `<span style="color:${lm.col}" class="inline-flex items-center shrink-0">${lm.ico}</span><span class="truncate">${lm.lbl}</span>`;
 
   if (state.activeCue === "first") {
     colWhy.textContent = "Opening Setup / Camp Action";
-    const isCommon = state.firstSubTab === "common";
-    const bar = `
-      <div class="px-2.5 py-1.5 bg-[var(--background)] flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-        <div class="flex items-center gap-1">
-          <button data-fsub="common" class="px-2 py-0.5 rounded border ${isCommon ? "pill-active" : "pill-idle"}">Common Spots (${firstHotspots.length})</button>
-          <button data-fsub="list" class="px-2 py-0.5 rounded border ${!isCommon ? "pill-active" : "pill-idle"}">Placements (${firstList.length})</button>
+    const bar = isTeamScout
+      ? `
+        <div class="px-2.5 py-1.5 bg-[var(--background)] flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+          <div class="flex items-center gap-1">
+            <button data-fsub="common" class="px-2 py-0.5 rounded border ${isFirstCommon ? "pill-active" : "pill-idle"}">Common Spots (${firstHotspots.length})</button>
+            <button data-fsub="list" class="px-2 py-0.5 rounded border ${!isFirstCommon ? "pill-active" : "pill-idle"}">Placements (${firstList.length})</button>
+          </div>
+          <button id="btnShowFirstOnMap" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--primary)] font-semibold shrink-0">Show on Map</button>
         </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="btnShowFirstOnMap" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--primary)] font-semibold">Show on Map</button>
+      `
+      : `
+        <div class="px-2.5 py-1 bg-[var(--background)] flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
+          <span>Opening 2 observers &amp; 2 sentries per team in this match</span>
+          <button id="btnShowFirstOnMap" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--primary)] font-semibold shrink-0">Show on Map</button>
         </div>
-      </div>
-    `;
+      `;
 
-    if (isCommon) {
+    const renderInlineClusterMembers = c => {
+      const isFirst = Boolean(c.isFirstCluster);
+      const isObs = !isFirst || c.wardType === "observer";
+      const accent = isObs ? "#fbbf24" : "#38bdf8";
+      const rows = c.members.map(w => {
+        const wk = wardKey(w);
+        const isSel = state.selectedWardKey === wk;
+        const rankBadge = (isFirst && w._firstRank)
+          ? `<span class="px-1 rounded font-mono text-[9px] font-bold shrink-0" style="background:${isObs ? "rgba(251,191,36,0.18);color:#fbbf24" : "rgba(56,189,248,0.18);color:#38bdf8"}">#${w._firstRank}</span>`
+          : "";
+        const rightStat = isObs
+          ? `${fmtCompactDur(w.life_s)} <span style="color:#4ade80">${fmtCompactDur(w.spotted_s)} vis</span>`
+          : `${fmtCompactDur(w.life_s)} <span style="color:#7dd3fc">${esc(firstWardPurpose(w).text)}</span>`;
+        return `
+          <div class="flex items-center justify-between gap-2 py-1 px-2 rounded cursor-pointer text-[11px] ${isSel ? "ward-row-selected font-semibold" : "hover:bg-[var(--secondary)]"}" data-inline-cluster-ward="${wk}" data-inline-cid="${esc(c.id)}">
+            <span class="inline-flex items-center gap-1.5 min-w-0 truncate">${wardAvatarHtml(w.type, w.team)}${rankBadge}${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${esc(w._shortMatch)} ${w.placed_str}</span><span class="truncate">${esc(w.player_name)}</span></span>
+            <span class="font-mono text-[10px] inline-flex items-center gap-1.5 shrink-0">${rightStat} <span style="color:${accent}">${ICO.play}</span></span>
+          </div>
+        `;
+      }).join("");
+      return `<div class="bg-[var(--background)]/80 border-t border-[var(--card-border)] pl-4 pr-2 py-1 space-y-0.5">${rows}</div>`;
+    };
+
+    if (isFirstCommon) {
       deck.innerHTML = bar + (firstHotspots.length ? firstHotspots.map(c => {
         const col = c.sideLetter === "R" ? "#34d399" : "#f87171";
-        const sel = state.selectedCluster?.id === c.id ? "ward-row-selected" : "";
+        const isOpen = state.selectedCluster?.id === c.id;
+        const sel = isOpen ? "ward-row-selected" : "";
         const survPct = 100 - c.dewardPct;
         const stripe = c.wardType === "sentry" ? "verdict-tech" : (survPct >= 60 ? "verdict-good" : (survPct <= 35 ? "verdict-bad" : "verdict-kill"));
         const rightMeta = c.wardType === "observer"
@@ -1147,15 +1255,19 @@ function renderCueDeck() {
           ? `<span class="px-1 rounded text-[9px] font-mono" style="background:rgba(168,85,247,0.16);color:#c084fc">${c.smokedCount}/${c.count} smoked</span>`
           : "";
         return `
-          <div class="ward-row ${stripe} ${sel} cursor-pointer px-2.5 py-1.5 flex items-center justify-between gap-2" data-first-cluster-id="${esc(c.id)}">
-            <div class="flex items-center gap-1.5 min-w-0">
-              ${wardAvatarHtml(c.wardType, c.sideLetter === "R" ? 2 : 3)}
-              <span class="px-1.5 py-0.5 rounded font-mono font-bold text-[10px] shrink-0" style="background:${c.wardType === "observer" ? "rgba(251,191,36,0.16);color:#fbbf24" : "rgba(56,189,248,0.16);color:#38bdf8"}">&times;${c.count}</span>
-              <span class="font-semibold truncate text-[11px]">${esc(c.zone)}</span>
-              <span class="text-[10px] truncate" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
-              ${smokeTag}
+          <div>
+            <div class="ward-row ${stripe} ${sel} cursor-pointer px-2.5 py-1.5 flex items-center justify-between gap-2" data-first-cluster-id="${esc(c.id)}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-[10px] text-[var(--muted-foreground)] font-mono shrink-0">${isOpen ? "▾" : "▸"}</span>
+                ${wardAvatarHtml(c.wardType, c.sideLetter === "R" ? 2 : 3)}
+                <span class="px-1.5 py-0.5 rounded font-mono font-bold text-[10px] shrink-0" style="background:${c.wardType === "observer" ? "rgba(251,191,36,0.16);color:#fbbf24" : "rgba(56,189,248,0.16);color:#38bdf8"}">&times;${c.count}</span>
+                <span class="font-semibold truncate text-[11px]">${esc(c.zone)}</span>
+                <span class="text-[10px] truncate" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
+                ${smokeTag}
+              </div>
+              <div class="flex items-center gap-2 font-mono text-[10px] shrink-0">${rightMeta}</div>
             </div>
-            <div class="flex items-center gap-2 font-mono text-[10px] shrink-0">${rightMeta}</div>
+            ${isOpen ? renderInlineClusterMembers(c) : ""}
           </div>
         `;
       }).join("") : `<div class="p-4 text-center text-[var(--muted-foreground)]">No repeated First-2 spots across parsed maps yet for this team/side (needs 2+ games on the same side). Switch to <strong>Placements</strong> to inspect individual opening wards.</div>`);
@@ -1169,6 +1281,7 @@ function renderCueDeck() {
       b.addEventListener("click", () => {
         state.firstSubTab = b.dataset.fsub;
         state.selectedCluster = null;
+        syncUrl();
         updateAll();
       });
     });
@@ -1182,16 +1295,28 @@ function renderCueDeck() {
         stopPlayback();
         state.mapMode = "static";
         state.phase = "first";
-        state.wardType = found ? found.wardType : "all";
-        document.querySelectorAll("#phaseBtns button[data-phase]").forEach(b => {
-          b.classList.toggle("pill-active", b.dataset.phase === "first");
-          b.classList.toggle("pill-idle", b.dataset.phase !== "first");
-        });
+        syncPhasePills();
         syncMapModePills();
-        syncWardTypePills();
+        syncUrl();
         renderClusterDossier(state.selectedCluster);
         updateAll();
       });
+    });
+
+    deck.querySelectorAll("[data-inline-cluster-ward]").forEach(el => {
+      el.addEventListener("click", e => {
+        e.stopPropagation();
+        const cid = el.dataset.inlineCid;
+        const wk = el.dataset.inlineClusterWard;
+        const cl = firstHotspots.find(h => h.id === cid) || state.selectedCluster;
+        const w = cl?.members.find(x => wardKey(x) === wk);
+        if (w) {
+          state.selectedCluster = cl;
+          jumpToWardReplay(w, null, true, true);
+        }
+      });
+      el.addEventListener("mouseenter", () => { state.hoverWardKey = el.dataset.inlineClusterWard; drawMap(); });
+      el.addEventListener("mouseleave", () => { state.hoverWardKey = null; drawMap(); });
     });
 
     const mapBtn = document.getElementById("btnShowFirstOnMap");
@@ -1200,16 +1325,12 @@ function renderCueDeck() {
         stopPlayback();
         state.mapMode = "static";
         state.phase = "first";
-        state.wardType = "all";
         state.selectedCluster = null;
-        document.querySelectorAll("#phaseBtns button[data-phase]").forEach(b => {
-          b.classList.toggle("pill-active", b.dataset.phase === "first");
-          b.classList.toggle("pill-idle", b.dataset.phase !== "first");
-        });
-        syncMapModePills(); syncWardTypePills(); updateAll();
+        syncPhasePills();
+        syncMapModePills(); syncUrl(); updateAll();
       });
     }
-    if (isCommon) return;
+    if (isFirstCommon) return;
   }
   else if (state.activeCue === "vision") {
     colWhy.textContent = "Enemy Vision Provided";
@@ -1247,34 +1368,52 @@ function renderCueDeck() {
         <span class="inline-flex items-center gap-1"><span style="color:#c084fc">${ICO.gate}</span><strong>Bot:</strong> ${wardAvatarHtml("observer")}${botObs.length} (${botObs.filter(w => w.outcome === "killed").length} dw) ${wardAvatarHtml("sentry")}${botSen.length}</span>
       </div>
     `;
-    const gateObs = gateList.filter(w => w.type === "observer");
-    deck.innerHTML = summary + (gateObs.length ? gateObs.map(w => renderCompactWardRow(w, "gates")).join("") : `<div class="p-4 text-center text-[var(--muted-foreground)]">No Twin Gate obs in view.</div>`);
+    deck.innerHTML = summary + (gateShownRows.length ? gateShownRows.map(w => renderCompactWardRow(w, "gates")).join("") : `<div class="p-4 text-center text-[var(--muted-foreground)]">No Twin Gate wards match filter.</div>`);
   }
   else if (state.activeCue === "tendencies") {
     const scopeHint = state.scope !== "all"
-      ? `<div class="px-2.5 py-1 bg-[var(--background)] text-[11px] text-[var(--muted-foreground)]">Repeated spots in this map — select <strong>All Maps</strong> in the Match dropdown for cross-game habits</div>`
-      : `<div class="px-2.5 py-1 bg-[var(--background)] text-[11px] text-[var(--muted-foreground)]">Repeated spots across ${activeMatches().length} maps — click any row to inspect &amp; pre-sentry</div>`;
+      ? `<div class="px-2.5 py-1 bg-[var(--background)] text-[11px] text-[var(--muted-foreground)]">Repeated spots in this map — switch to <strong>Team Scout</strong> for cross-game habits</div>`
+      : `<div class="px-2.5 py-1 bg-[var(--background)] text-[11px] text-[var(--muted-foreground)]">Repeated spots across ${activeMatches().length} maps — click any row to expand placements &amp; watch</div>`;
+
+    const renderSpotMembers = c => {
+      const rows = c.members.map(w => {
+        const wk = wardKey(w);
+        const isSel = state.selectedWardKey === wk;
+        return `
+          <div class="flex items-center justify-between gap-2 py-1 px-2 rounded cursor-pointer text-[11px] ${isSel ? "ward-row-selected font-semibold" : "hover:bg-[var(--secondary)]"}" data-inline-cluster-ward="${wk}" data-inline-cid="${esc(c.id)}">
+            <span class="inline-flex items-center gap-1.5 min-w-0 truncate">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${esc(w._shortMatch)} ${w.placed_str}</span><span class="truncate">${esc(w.player_name)}</span></span>
+            <span class="font-mono text-[10px] inline-flex items-center gap-1.5 shrink-0">${fmtCompactDur(w.life_s)} <span style="color:#4ade80">${fmtCompactDur(w.spotted_s)} vis</span> <span style="color:#fbbf24">${ICO.play}</span></span>
+          </div>
+        `;
+      }).join("");
+      return `<div class="bg-[var(--background)]/80 border-t border-[var(--card-border)] pl-4 pr-2 py-1 space-y-0.5">${rows}</div>`;
+    };
 
     deck.innerHTML = scopeHint + (hotspots.length ? hotspots.slice(0, 30).map(c => {
       const col = c.sideLetter === "R" ? "#34d399" : "#f87171";
-      const sel = state.selectedCluster?.id === c.id ? "ward-row-selected" : "";
+      const isOpen = state.selectedCluster?.id === c.id;
+      const sel = isOpen ? "ward-row-selected" : "";
       const survPct = 100 - c.dewardPct;
       const stripe = survPct >= 60 ? "verdict-good" : (survPct <= 35 ? "verdict-bad" : "verdict-kill");
       return `
-        <div class="ward-row ${stripe} ${sel} cursor-pointer px-2.5 py-1.5 flex items-center justify-between gap-2" data-cluster-id="${esc(c.id)}">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="px-1.5 py-0.5 rounded font-mono font-bold text-[10px] shrink-0" style="background:rgba(251,191,36,0.16);color:#fbbf24">&times;${c.count}</span>
-            <span class="font-semibold truncate text-[11px]">${esc(c.zone)}</span>
-            <span class="text-[10px] truncate" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
-            <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${phaseLabel(c.phase)}</span>
+        <div>
+          <div class="ward-row ${stripe} ${sel} cursor-pointer px-2.5 py-1.5 flex items-center justify-between gap-2" data-cluster-id="${esc(c.id)}">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-[10px] text-[var(--muted-foreground)] font-mono shrink-0">${isOpen ? "▾" : "▸"}</span>
+              <span class="px-1.5 py-0.5 rounded font-mono font-bold text-[10px] shrink-0" style="background:rgba(251,191,36,0.16);color:#fbbf24">&times;${c.count}</span>
+              <span class="font-semibold truncate text-[11px]">${esc(c.zone)}</span>
+              <span class="text-[10px] truncate" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
+              <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${phaseLabel(c.phase)}</span>
+            </div>
+            <div class="flex items-center gap-2 font-mono text-[10px] shrink-0">
+              <span class="text-[var(--foreground)]">${survPct}% lived</span>
+              <span class="text-[var(--muted-foreground)]">${fmtCompactDur(c.avgSpot)} vis</span>
+            </div>
           </div>
-          <div class="flex items-center gap-2 font-mono text-[10px] shrink-0">
-            <span class="text-[var(--foreground)]">${survPct}% lived</span>
-            <span class="text-[var(--muted-foreground)]">${fmtCompactDur(c.avgSpot)} vis</span>
-          </div>
+          ${isOpen ? renderSpotMembers(c) : ""}
         </div>
       `;
-    }).join("") : `<div class="p-4 text-center text-[var(--muted-foreground)]">No repeated observer spots in this single map — pick <strong>All Maps</strong> in the Match dropdown for cross-game habits.</div>`);
+    }).join("") : `<div class="p-4 text-center text-[var(--muted-foreground)]">No repeated observer spots in this scope.</div>`);
 
     deck.querySelectorAll("[data-cluster-id]").forEach(el => {
       el.addEventListener("click", () => {
@@ -1284,12 +1423,27 @@ function renderCueDeck() {
         state.selectedWardKey = null;
         stopPlayback();
         state.mapMode = "static";
-        state.wardType = "observer";
         syncMapModePills();
-        syncWardTypePills();
+        syncUrl();
         renderClusterDossier(state.selectedCluster);
         updateAll();
       });
+    });
+
+    deck.querySelectorAll("[data-inline-cluster-ward]").forEach(el => {
+      el.addEventListener("click", e => {
+        e.stopPropagation();
+        const cid = el.dataset.inlineCid;
+        const wk = el.dataset.inlineClusterWard;
+        const cl = hotspots.find(h => h.id === cid) || state.selectedCluster;
+        const w = cl?.members.find(x => wardKey(x) === wk);
+        if (w) {
+          state.selectedCluster = cl;
+          jumpToWardReplay(w, null, true, true);
+        }
+      });
+      el.addEventListener("mouseenter", () => { state.hoverWardKey = el.dataset.inlineClusterWard; drawMap(); });
+      el.addEventListener("mouseleave", () => { state.hoverWardKey = null; drawMap(); });
     });
     return;
   }
@@ -1297,13 +1451,15 @@ function renderCueDeck() {
     const blackouts = [];
     for (const m of activeMatches()) {
       for (const b of (m.blackouts || [])) {
-        if (state.focusTeam !== "all" && b.team_name !== state.focusTeam) continue;
+        if (!matchesFocusTeam(b.team_name)) continue;
+        if (q && !`${b.team_name} ${m._shortMatch}`.toLowerCase().includes(q)) continue;
         blackouts.push({ ...b, match_id: m.match_id, shortMatch: m._shortMatch });
       }
     }
     const byPlayer = new Map();
     for (const w of wards) {
       if (!w.player_name) continue;
+      if (q && !matchesSearch(w, q)) continue;
       const pk = `${w.team_name}|${w.player_name}`;
       if (!byPlayer.has(pk)) {
         byPlayer.set(pk, { team: w.team_name, name: w.player_name, obs: 0, sen: 0, spotSum: 0, kills: 0, fastDw: 0, dewards: 0 });
@@ -1447,7 +1603,7 @@ function renderClusterDossier(c) {
   body.querySelectorAll("[data-cluster-ward]").forEach(el => {
     el.addEventListener("click", () => {
       const w = c.members.find(x => wardKey(x) === el.dataset.clusterWard);
-      if (w) jumpToWardReplay(w);
+      if (w) jumpToWardReplay(w, null, true, true);
     });
   });
 }
@@ -1632,7 +1788,7 @@ function drawTimelineScrubber() {
 
   for (const wd of m.wards) {
     if (wd.type !== "observer" || wd.placed_s == null) continue;
-    if (state.focusTeam !== "all" && wd.team_name !== state.focusTeam) continue;
+    if (!matchesFocusTeam(wd.team_name)) continue;
     const x = toX(wd.placed_s);
     const isSel = wardKey(wd) === state.selectedWardKey;
     sctx.fillStyle = isSel ? "#38bdf8" : (wd.team === 2 ? "rgba(52,211,153,0.85)" : "rgba(248,113,113,0.85)");
@@ -1670,7 +1826,7 @@ scrubCanvas.addEventListener("pointermove", e => {
   scrubTip.classList.remove("hidden");
   if (isScrubbing) setLiveTime(t);
 });
-scrubCanvas.addEventListener("pointerup", () => { isScrubbing = false; });
+scrubCanvas.addEventListener("pointerup", () => { isScrubbing = false; syncUrl(); });
 scrubCanvas.addEventListener("pointerleave", () => { if (!isScrubbing) scrubTip.classList.add("hidden"); });
 
 // AUTO-FIT SQUARE MAP STAGE
@@ -1932,9 +2088,9 @@ function drawMap() {
   // 3. Clickable Favorite Spot Zones (Static Overlay Mode)
   renderedClusters = [];
   if (!isLive && state.showClusters) {
-    const useFirstClusters = state.phase === "first" || (state.activeCue === "first" && state.firstSubTab === "common") || Boolean(state.selectedCluster?.isFirstCluster);
+    const useFirstClusters = state.scope === "all" && (state.phase === "first" || (state.activeCue === "first" && state.firstSubTab === "common") || Boolean(state.selectedCluster?.isFirstCluster));
     const clusterList = useFirstClusters
-      ? computeFirstWardHotspots(crossGameFirstWards()).filter(c => state.wardType === "all" || c.wardType === state.wardType).slice(0, 40)
+      ? computeFirstWardHotspots(scopeWards()).filter(c => state.wardType === "all" || c.wardType === state.wardType).slice(0, 40)
       : computeHotspots(scopeWards()).slice(0, 40);
     for (const c of clusterList) {
       const [nx, ny] = worldToNorm(c.x, c.y);
@@ -2551,6 +2707,7 @@ canvas.addEventListener("click", e => {
   if (hit) {
     state.selectedWardKey = wardKey(hit.w);
     state.selectedCluster = null;
+    syncUrl();
     updateAll();
     return;
   }
@@ -2563,32 +2720,78 @@ canvas.addEventListener("click", e => {
   }
 });
 
-// Selector & URL Sync
+// Selector & Full Shareable URL State Sync
 function syncUrl() {
+  if (!INDEX) return;
+  const isTeamScout = state.scope === "all";
+  const teamRec = teamList.find(t => t.slug === state.teamSlug);
+  const liveOn = isLiveActive();
+  const replayId = activeReplayMatchId();
+
+  let focusParam = null;
+  if (isTeamScout && teamRec) {
+    if (state.focusTeam === "__opp__") focusParam = "opp";
+    else if (state.focusTeam === "all") focusParam = "both";
+  } else if (!isTeamScout && state.focusTeam !== "all") {
+    const m = getMatchById(state.scope);
+    if (m) {
+      if (state.focusTeam === m._rName) focusParam = "rad";
+      else if (state.focusTeam === m._dName) focusParam = "dire";
+    }
+  }
+
+  const defaultLens = isTeamScout ? "first" : "vision";
   DL30.setUrlParams({
     team: state.teamSlug !== "all" ? state.teamSlug : null,
-    match: state.scope !== "all" ? state.scope : null,
+    match: !isTeamScout ? state.scope : null,
+    last: (isTeamScout && state.lastN > 0) ? state.lastN : null,
+    focus: focusParam,
+    lens: state.activeCue !== defaultLens ? state.activeCue : null,
+    sub: (state.activeCue === "first" && isTeamScout && state.firstSubTab === "list") ? "list" : null,
+    wtype: state.wardType !== "all" ? state.wardType : null,
+    phase: (!liveOn && state.phase !== "all") ? state.phase : null,
+    fog: (liveOn && state.fogMode !== "both") ? state.fogMode : null,
+    q: state.search.trim() ? state.search.trim() : null,
+    replay: (liveOn && isTeamScout && replayId) ? replayId : null,
+    ward: state.selectedWardKey || null,
+    t: liveOn ? Math.round(state.liveTime) : null,
   });
 }
 
 function populateMatchDropdown() {
   const sel = document.getElementById("matchSelect");
   const list = teamFilteredMatches();
-  const teamRec = teamList.find(t => t.slug === state.teamSlug);
-  const allLbl = teamRec ? `All ${teamRec.name} Maps (${list.length} · Common Spots)` : `All DL30 Maps (${list.length} · Common Spots)`;
-
   const opts = list.map(m => {
     const win = m.meta?.radiant_win ? m._rTag : m._dTag;
     const dt = fmtDateShort(m.meta?.start_time);
     return `<option value="${m.match_id}">${dt ? dt + " · " : ""}${esc(m._rName)} (R) vs ${esc(m._dName)} (D) · ${fmtSec(m.meta?.duration)} · ${esc(win)} W</option>`;
   });
-  opts.push(`<option value="all">${esc(allLbl)}</option>`);
   sel.innerHTML = opts.join("");
 
-  if (state.scope !== "all" && !list.some(m => String(m.match_id) === state.scope)) {
-    state.scope = list.length ? String(list[0].match_id) : "all";
+  if (state.scope !== "all") {
+    if (!list.some(m => String(m.match_id) === state.scope)) {
+      state.scope = list.length ? String(list[0].match_id) : "all";
+    }
+    if (state.scope !== "all") sel.value = state.scope;
   }
-  sel.value = state.scope;
+}
+
+function populateLastNDropdown() {
+  const sel = document.getElementById("lastNSelect");
+  if (!sel) return;
+  const total = teamFilteredMatches().length;
+  const presets = [2, 3, 5, 10, 15].filter(n => n < total);
+  if (state.lastN >= total) state.lastN = 0;
+  const opts = [
+    `<option value="0">All (${total}m)</option>`,
+    ...presets.map(n => `<option value="${n}">Last ${n}m</option>`),
+  ];
+  // If user loaded a custom ?last=N from URL not in presets, include it
+  if (state.lastN > 0 && !presets.includes(state.lastN)) {
+    opts.push(`<option value="${state.lastN}">Last ${state.lastN}m</option>`);
+  }
+  sel.innerHTML = opts.join("");
+  sel.value = String(state.lastN);
 }
 
 function renderFocusTeamButtons() {
@@ -2605,8 +2808,9 @@ function renderFocusTeamButtons() {
     const rec = teamList.find(t => t.slug === state.teamSlug);
     if (rec) {
       choices = [
-        { val: rec.name, label: `${rec.name} only`, logo: rec.name },
-        { val: "all", label: "+ Opponents" },
+        { val: rec.name, label: rec.name, logo: rec.name },
+        { val: "__opp__", label: "Opponents" },
+        { val: "all", label: "Both" },
       ];
     }
   }
@@ -2619,7 +2823,8 @@ function renderFocusTeamButtons() {
     btn.addEventListener("click", () => {
       state.focusTeam = btn.dataset.ft;
       state.selectedCluster = null;
-      renderFocusTeamButtons();
+      syncSelectors();
+      syncUrl();
       updateAll();
     });
   });
@@ -2638,7 +2843,29 @@ function syncSelectors() {
   }
 
   populateMatchDropdown();
+  populateLastNDropdown();
   renderFocusTeamButtons();
+
+  // Explicit Team Scout vs Single Match mode switch
+  const isTeamScout = state.scope === "all";
+  const list = teamFilteredMatches();
+  const btnTeam = document.getElementById("btnScopeTeam");
+  const btnMatch = document.getElementById("btnScopeMatch");
+  const matchSel = document.getElementById("matchSelect");
+  const lastNSel = document.getElementById("lastNSelect");
+  if (btnTeam && btnMatch) {
+    btnTeam.textContent = teamRec ? "Team Scout" : "All Maps";
+    btnTeam.classList.toggle("pill-active", isTeamScout);
+    btnTeam.classList.toggle("pill-idle", !isTeamScout);
+    btnTeam.classList.toggle("border-transparent", !isTeamScout);
+    btnMatch.classList.toggle("pill-active", !isTeamScout);
+    btnMatch.classList.toggle("pill-idle", isTeamScout);
+    btnMatch.classList.toggle("border-transparent", isTeamScout);
+    btnMatch.disabled = !list.length;
+    btnMatch.classList.toggle("opacity-40", !list.length);
+  }
+  if (matchSel) matchSel.classList.toggle("hidden", isTeamScout);
+  if (lastNSel) lastNSel.classList.toggle("hidden", !isTeamScout || list.length <= 2);
 
   const replayM = activeReplayMatch();
   const canLive = Boolean(replayM);
@@ -2680,10 +2907,22 @@ function syncMapModePills() {
   requestAnimationFrame(fitMapSquare);
 }
 function syncWardTypePills() {
-  document.querySelectorAll("#wardTypeBar button[data-wtype]").forEach(b => {
+  document.querySelectorAll("#wardTypeBar button[data-wtype], #listWardTypeBar button[data-wtype]").forEach(b => {
     const act = b.dataset.wtype === state.wardType;
     b.classList.toggle("pill-active", act);
     b.classList.toggle("pill-idle", !act);
+  });
+}
+function syncPhasePills() {
+  document.querySelectorAll("#phaseBtns button[data-phase]").forEach(b => {
+    b.classList.toggle("pill-active", b.dataset.phase === state.phase);
+    b.classList.toggle("pill-idle", b.dataset.phase !== state.phase);
+  });
+}
+function syncFogPills() {
+  document.querySelectorAll("#fogBtns button[data-fog]").forEach(b => {
+    b.classList.toggle("pill-active", b.dataset.fog === state.fogMode);
+    b.classList.toggle("pill-idle", b.dataset.fog !== state.fogMode);
   });
 }
 
@@ -2698,6 +2937,30 @@ function updateAll() {
   drawMap();
 }
 
+function enterTeamScout(defaultCue = null) {
+  stopPlayback();
+  state.scope = "all";
+  state.replayMatchId = null;
+  state.mapMode = "static";
+  state.selectedCluster = null;
+  state.selectedWardKey = null;
+  const teamRec = teamList.find(t => t.slug === state.teamSlug);
+  state.focusTeam = teamRec ? teamRec.name : "all";
+  if (defaultCue) state.activeCue = defaultCue;
+  if (state.activeCue === "first") {
+    state.firstSubTab = "common";
+    state.phase = "first";
+  } else if (state.activeCue === "tendencies") {
+    state.phase = "all";
+  }
+  syncPhasePills();
+  syncSelectors();
+  syncMapModePills();
+  syncWardTypePills();
+  syncUrl();
+  updateAll();
+}
+
 async function openSingleMatch(matchId, jumpToTop = true) {
   const m = getMatchById(matchId);
   if (!m) return;
@@ -2707,6 +2970,8 @@ async function openSingleMatch(matchId, jumpToTop = true) {
   state.mapMode = "live";
   state.focusTeam = "all";
   state.selectedCluster = null;
+  if (state.activeCue === "tendencies") state.activeCue = "vision";
+  if (state.activeCue === "first") state.firstSubTab = "list";
 
   state.maxTime = Math.ceil((m.meta?.duration || 2400) / 10) * 10;
   document.getElementById("liveDur").textContent = ` / ${fmtSec(m.meta?.duration || state.maxTime)}`;
@@ -2739,9 +3004,9 @@ async function openSingleMatch(matchId, jumpToTop = true) {
 window.addEventListener("keydown", e => {
   if (e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
   if (!isLiveActive()) return;
-  if (e.code === "Space") { e.preventDefault(); state.playing ? stopPlayback() : startPlayback(); }
-  else if (e.code === "ArrowLeft") { e.preventDefault(); setLiveTime(state.liveTime - 5); }
-  else if (e.code === "ArrowRight") { e.preventDefault(); setLiveTime(state.liveTime + 5); }
+  if (e.code === "Space") { e.preventDefault(); state.playing ? (stopPlayback(), syncUrl()) : startPlayback(); }
+  else if (e.code === "ArrowLeft") { e.preventDefault(); setLiveTime(state.liveTime - 5); syncUrl(); }
+  else if (e.code === "ArrowRight") { e.preventDefault(); setLiveTime(state.liveTime + 5); syncUrl(); }
 });
 
 // Wire Controls
@@ -2754,7 +3019,23 @@ document.getElementById("liveReplayMatchPill").addEventListener("click", () => {
   stopPlayback();
   state.mapMode = "static";
   syncMapModePills();
+  syncUrl();
   updateAll();
+});
+
+document.getElementById("btnScopeTeam").addEventListener("click", () => {
+  if (state.scope === "all") return;
+  enterTeamScout(state.activeCue === "vision" ? "tendencies" : null);
+});
+
+document.getElementById("btnScopeMatch").addEventListener("click", () => {
+  if (state.scope !== "all") return;
+  const list = teamFilteredMatches();
+  if (!list.length) return;
+  const targetId = activeReplayMatchId() && list.some(m => String(m.match_id) === activeReplayMatchId())
+    ? activeReplayMatchId()
+    : list[0].match_id;
+  openSingleMatch(targetId, true);
 });
 
 document.getElementById("teamSelect").addEventListener("change", e => {
@@ -2762,45 +3043,33 @@ document.getElementById("teamSelect").addEventListener("change", e => {
   state.selectedCluster = null;
   const list = teamFilteredMatches();
   if (state.scope === "all") {
-    stopPlayback();
-    state.replayMatchId = null;
-    state.mapMode = "static";
-    const teamRec = teamList.find(t => t.slug === state.teamSlug);
-    state.focusTeam = teamRec ? teamRec.name : "all";
-    syncSelectors(); syncMapModePills(); syncUrl(); updateAll();
+    enterTeamScout(null);
   } else if (list.length) {
     openSingleMatch(list[0].match_id, true);
   } else {
-    stopPlayback();
-    state.scope = "all";
-    state.replayMatchId = null;
-    syncSelectors(); syncMapModePills(); syncUrl(); updateAll();
+    enterTeamScout(null);
   }
 });
 
 document.getElementById("matchSelect").addEventListener("change", e => {
   const val = e.target.value;
-  if (val === "all") {
-    stopPlayback();
-    state.scope = "all";
-    state.replayMatchId = null;
-    state.mapMode = "static";
-    state.selectedCluster = null;
-    const teamRec = teamList.find(t => t.slug === state.teamSlug);
-    state.focusTeam = teamRec ? teamRec.name : "all";
-    syncSelectors(); syncMapModePills(); syncUrl(); updateAll();
-  } else {
-    openSingleMatch(val, true);
-  }
+  if (val) openSingleMatch(val, true);
+});
+
+document.getElementById("lastNSelect").addEventListener("change", e => {
+  const n = parseInt(e.target.value, 10);
+  state.lastN = Number.isFinite(n) && n > 0 ? n : 0;
+  state.selectedCluster = null;
+  syncSelectors();
+  syncUrl();
+  updateAll();
 });
 
 document.querySelectorAll("#fogBtns button[data-fog]").forEach(btn => {
   btn.addEventListener("click", () => {
     state.fogMode = btn.dataset.fog;
-    document.querySelectorAll("#fogBtns button[data-fog]").forEach(b => {
-      b.classList.toggle("pill-active", b === btn);
-      b.classList.toggle("pill-idle", b !== btn);
-    });
+    syncFogPills();
+    syncUrl();
     drawMap();
   });
 });
@@ -2809,10 +3078,6 @@ document.getElementById("btnZoomIn").addEventListener("click", () => setZoom(sta
 document.getElementById("btnZoomOut").addEventListener("click", () => setZoom(state.zoom / 1.35));
 document.getElementById("btnZoomReset").addEventListener("click", () => setZoom(1));
 
-document.querySelectorAll("#cueTabBar button[data-cue]").forEach(btn => {
-  btn.addEventListener("click", () => setActiveCueTab(btn.dataset.cue));
-});
-
 document.querySelectorAll("#mapViewModeBar button[data-mapmode]").forEach(btn => {
   btn.addEventListener("click", () => {
     if (btn.dataset.mapmode === "live" && !activeReplayMatch()) return;
@@ -2820,19 +3085,18 @@ document.querySelectorAll("#mapViewModeBar button[data-mapmode]").forEach(btn =>
     if (state.mapMode === "static") stopPlayback();
     else ensureFullMatch(activeReplayMatchId());
     syncMapModePills();
+    syncUrl();
     updateAll();
   });
 });
-document.querySelectorAll("#wardTypeBar button[data-wtype]").forEach(btn => {
-  btn.addEventListener("click", () => { state.wardType = btn.dataset.wtype; syncWardTypePills(); updateAll(); });
+document.querySelectorAll("#wardTypeBar button[data-wtype], #listWardTypeBar button[data-wtype]").forEach(btn => {
+  btn.addEventListener("click", () => { state.wardType = btn.dataset.wtype; syncWardTypePills(); syncUrl(); updateAll(); });
 });
 document.querySelectorAll("#phaseBtns button[data-phase]").forEach(btn => {
   btn.addEventListener("click", () => {
     state.phase = btn.dataset.phase;
-    document.querySelectorAll("#phaseBtns button[data-phase]").forEach(b => {
-      b.classList.toggle("pill-active", b === btn);
-      b.classList.toggle("pill-idle", b !== btn);
-    });
+    syncPhasePills();
+    syncUrl();
     updateAll();
   });
 });
@@ -2843,11 +3107,21 @@ document.getElementById("chkCreeps").addEventListener("change", e => { state.sho
 document.getElementById("chkLandmarks").addEventListener("change", e => { state.showLandmarks = e.target.checked; drawMap(); });
 document.getElementById("chkClusters").addEventListener("change", e => { state.showClusters = e.target.checked; drawMap(); });
 document.getElementById("chkAllDots").addEventListener("change", e => { state.showAllDots = e.target.checked; drawMap(); });
-document.getElementById("searchBox").addEventListener("input", e => { state.search = e.target.value; updateAll(); });
+document.getElementById("searchBox").addEventListener("input", e => { state.search = e.target.value; syncUrl(); updateAll(); });
+document.getElementById("btnClearSearch").addEventListener("click", () => {
+  state.search = "";
+  const sb = document.getElementById("searchBox");
+  if (sb) { sb.value = ""; sb.focus(); }
+  syncUrl();
+  updateAll();
+});
 
-document.getElementById("btnPlay").addEventListener("click", () => state.playing ? stopPlayback() : startPlayback());
-document.getElementById("btnBack5").addEventListener("click", () => setLiveTime(state.liveTime - 5));
-document.getElementById("btnFwd5").addEventListener("click", () => setLiveTime(state.liveTime + 5));
+document.getElementById("btnPlay").addEventListener("click", () => {
+  if (state.playing) { stopPlayback(); syncUrl(); }
+  else startPlayback();
+});
+document.getElementById("btnBack5").addEventListener("click", () => { setLiveTime(state.liveTime - 5); syncUrl(); });
+document.getElementById("btnFwd5").addEventListener("click", () => { setLiveTime(state.liveTime + 5); syncUrl(); });
 document.getElementById("speedSelect").addEventListener("change", e => { state.speed = Number(e.target.value); });
 document.getElementById("trailSelect").addEventListener("change", e => { state.trailSec = Number(e.target.value); drawMap(); });
 
@@ -2874,6 +3148,10 @@ window.addEventListener("resize", fitMapSquare);
 
     document.getElementById("btnTypeObs").innerHTML = `${wardAvatarHtml("observer")}<span>Obs</span>`;
     document.getElementById("btnTypeSen").innerHTML = `${wardAvatarHtml("sentry")}<span>Sen</span>`;
+    const listObsBtn = document.getElementById("btnListTypeObs");
+    const listSenBtn = document.getElementById("btnListTypeSen");
+    if (listObsBtn) listObsBtn.innerHTML = `${wardAvatarHtml("observer")}<span>Obs</span>`;
+    if (listSenBtn) listSenBtn.innerHTML = `${wardAvatarHtml("sentry")}<span>Sen</span>`;
     document.getElementById("legendRow").innerHTML = `
       <div class="flex items-center gap-2.5">
         <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 2)}Rad</span>
@@ -2946,31 +3224,138 @@ window.addEventListener("resize", fitMapSquare);
       return;
     }
 
+    // Restore full shareable URL state
     const qp = DL30.getUrlParams();
     const reqTeam = qp.get("team");
     const reqMatch = qp.get("match");
+    const reqLast = qp.get("last");
+    const reqFocus = qp.get("focus");
+    const reqLens = qp.get("lens");
+    const reqSub = qp.get("sub");
+    const reqWtype = qp.get("wtype");
+    const reqPhase = qp.get("phase");
+    const reqFog = qp.get("fog");
+    const reqQ = qp.get("q");
+    const reqReplay = qp.get("replay");
+    const reqWard = qp.get("ward");
+    const reqT = qp.get("t");
 
     if (reqTeam && teamMap.has(reqTeam)) state.teamSlug = reqTeam;
     else if (reqTeam) {
-      document.getElementById("pendingBannerText").textContent = `No parsed warding replays yet for "${reqTeam}" — queued for hourly sync. Showing latest parsed map.`;
+      document.getElementById("pendingBannerText").textContent = `No parsed warding replays yet for "${reqTeam}" — queued for hourly sync. Showing tournament scout.`;
       document.getElementById("pendingBanner").classList.remove("hidden");
     }
 
+    if (reqLast) {
+      const parsedN = parseInt(reqLast, 10);
+      if (Number.isFinite(parsedN) && parsedN > 0) state.lastN = parsedN;
+    }
+
+    if (reqQ) {
+      state.search = reqQ;
+      const sb = document.getElementById("searchBox");
+      if (sb) sb.value = reqQ;
+    }
+    if (reqFog && ["both", "2", "3", "off"].includes(reqFog)) state.fogMode = reqFog;
+    if (reqWtype && ["all", "observer", "sentry"].includes(reqWtype)) state.wardType = reqWtype;
+    if (reqPhase && ["all", "first", "opening", "laning", "mid", "late"].includes(reqPhase)) state.phase = reqPhase;
+
     updateZoomUi();
+    syncFogPills();
     syncWardTypePills();
     fitMapSquare();
+
+    const validLenses = ["first", "tendencies", "vision", "sneaky", "kills", "dewards", "gates", "players", "all"];
 
     if (reqMatch && matchById.has(reqMatch)) {
       const target = getMatchById(reqMatch);
       if (state.teamSlug !== "all" && target._rSlug !== state.teamSlug && target._dSlug !== state.teamSlug) state.teamSlug = "all";
-      await openSingleMatch(reqMatch, true);
+      const customStart = (reqT !== null && !Number.isNaN(Number(reqT))) || Boolean(reqWard);
+      await openSingleMatch(reqMatch, !customStart);
+      if (reqLens && validLenses.includes(reqLens) && reqLens !== "tendencies") state.activeCue = reqLens;
+      if (reqFocus === "rad") state.focusTeam = target._rName;
+      else if (reqFocus === "dire") state.focusTeam = target._dName;
+      if (reqWtype && ["all", "observer", "sentry"].includes(reqWtype)) state.wardType = reqWtype;
+      if (reqPhase && ["all", "first", "opening", "laning", "mid", "late"].includes(reqPhase)) {
+        state.phase = reqPhase;
+        state.mapMode = "static";
+      }
+      if (reqWard) {
+        const foundW = target.wards.find(w => wardKey(w) === reqWard);
+        if (foundW) {
+          state.selectedWardKey = reqWard;
+          if (reqT === null) state.liveTime = Math.max(-85, (foundW.placed_s ?? 0) - 5);
+        }
+      }
+      if (reqT !== null && !Number.isNaN(Number(reqT))) {
+        state.liveTime = Math.max(-90, Math.min(state.maxTime, Number(reqT)));
+        state.mapMode = "live";
+      }
+      document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+      syncSelectors();
+      syncMapModePills();
+      syncWardTypePills();
+      syncPhasePills();
+      syncUrl();
+      updateAll();
     } else {
       if (reqMatch) {
-        document.getElementById("pendingBannerText").textContent = `Replay #${reqMatch} is queued for hourly ward sync — showing latest parsed map.`;
+        document.getElementById("pendingBannerText").textContent = `Replay #${reqMatch} is queued for hourly ward sync — showing Team Scout instead.`;
         document.getElementById("pendingBanner").classList.remove("hidden");
       }
-      const list = teamFilteredMatches();
-      if (list.length) await openSingleMatch(list[0].match_id, true);
+      const initialLens = (reqLens && validLenses.includes(reqLens)) ? reqLens : "first";
+      enterTeamScout(initialLens);
+      const teamRec = teamList.find(t => t.slug === state.teamSlug);
+      if (teamRec) {
+        if (reqFocus === "opp") state.focusTeam = "__opp__";
+        else if (reqFocus === "both") state.focusTeam = "all";
+      }
+      if (reqSub === "list" && state.activeCue === "first") state.firstSubTab = "list";
+      if (reqWtype && ["all", "observer", "sentry"].includes(reqWtype)) state.wardType = reqWtype;
+      if (reqPhase && ["all", "first", "opening", "laning", "mid", "late"].includes(reqPhase)) state.phase = reqPhase;
+
+      // Restore cross-game live ward replay while keeping Team Scout scope!
+      const replayTargetId = (reqReplay && matchById.has(reqReplay))
+        ? reqReplay
+        : (reqWard && matchById.has(reqWard.split(":")[0]) ? reqWard.split(":")[0] : null);
+      if (replayTargetId) {
+        const rm = getMatchById(replayTargetId);
+        const foundW = reqWard ? rm.wards.find(w => wardKey(w) === reqWard) : null;
+        if (foundW) state.selectedWardKey = wardKey(foundW);
+        if (reqReplay || reqT !== null) {
+          state.replayMatchId = String(rm.match_id);
+          state.mapMode = "live";
+          state.maxTime = Math.ceil((rm.meta?.duration || 2400) / 10) * 10;
+          document.getElementById("liveDur").textContent = ` / ${fmtSec(rm.meta?.duration || state.maxTime)}`;
+          const tVal = (reqT !== null && !Number.isNaN(Number(reqT)))
+            ? Number(reqT)
+            : (foundW ? Math.max(-85, (foundW.placed_s ?? 0) - 5) : 0);
+          state.liveTime = Math.max(-90, Math.min(state.maxTime, tVal));
+          document.getElementById("liveClock").textContent = fmtSec(state.liveTime);
+          syncSelectors();
+          syncMapModePills();
+          syncWardTypePills();
+          syncPhasePills();
+          syncUrl();
+          updateAll();
+          await ensureFullMatch(rm.match_id);
+          drawMap();
+        } else {
+          syncSelectors();
+          syncMapModePills();
+          syncWardTypePills();
+          syncPhasePills();
+          syncUrl();
+          updateAll();
+        }
+      } else {
+        syncSelectors();
+        syncMapModePills();
+        syncWardTypePills();
+        syncPhasePills();
+        syncUrl();
+        updateAll();
+      }
     }
     fitMapSquare();
   } catch (err) {
