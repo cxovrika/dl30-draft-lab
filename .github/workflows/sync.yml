@@ -4,6 +4,17 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      max_new:
+        description: 'Max new ward replays to parse (default: 4)'
+        required: false
+        default: '4'
+        type: string
+      match_ids:
+        description: 'Optional comma-separated match IDs to prioritize'
+        required: false
+        default: ''
+        type: string
   push:
     branches: [main]
 
@@ -43,7 +54,15 @@ jobs:
       - name: Sync DreamLeague S30 warding replays (incremental)
         if: github.event_name != 'push'
         continue-on-error: true
-        run: python3 sync_wards.py --max-new 4 --workers 2
+        env:
+          MAX_NEW: ${{ inputs.max_new || '4' }}
+          MATCH_IDS: ${{ inputs.match_ids || '' }}
+        run: |
+          ARGS=(--max-new "$MAX_NEW" --workers 2)
+          if [ -n "$MATCH_IDS" ]; then
+            ARGS+=(--match-ids "$MATCH_IDS")
+          fi
+          python3 sync_wards.py "${ARGS[@]}"
 
       - name: Commit updated data if changed
         id: commit
