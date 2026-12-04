@@ -691,13 +691,13 @@ function computeHotspots(wards) {
   const obs = wards.filter(w => w.type === "observer" && w.x != null);
   const groups = new Map();
   for (const w of obs) {
-    const gk = `${w.team_name}|${w._sideLetter}|${phaseOf(w.placed_s)}`;
+    const gk = `${w.team_name}|${w._sideLetter}`;
     if (!groups.has(gk)) groups.set(gk, []);
     groups.get(gk).push(w);
   }
   const clusters = [];
   for (const [gk, list] of groups.entries()) {
-    const [teamName, sideLetter, ph] = gk.split("|");
+    const [teamName, sideLetter] = gk.split("|");
     const used = new Set();
     for (let i = 0; i < list.length; i++) {
       if (used.has(i)) continue;
@@ -720,6 +720,8 @@ function computeHotspots(wards) {
         const distinctGames = new Set(members.map(m => m._matchId)).size;
         const nearGate = members.find(m => m.near_gate)?.near_gate || null;
         const zone = describeMapZone({ x: cx, y: cy, nearGate });
+        const phSet = new Set(members.map(m => phaseOf(m.placed_s)));
+        const ph = phSet.size === 1 ? [...phSet][0] : "all";
         clusters.push({
           id: `${gk}:${clusters.length}`,
           teamName, sideLetter, phase: ph, zone,
@@ -898,9 +900,9 @@ function getOverlayData() {
     if (state.wardType === "sentry") {
       return { clusters: [], dots: [], totalRawDots: 0, summarized: false };
     }
-    const hotClusters = computeHotspots(phaseWards)
-      .filter(c => clusterMatchesSide(c) && clusterMatchesSearch(c, q))
-      .slice(0, 30);
+    const allHot = computeHotspots(phaseWards)
+      .filter(c => clusterMatchesSide(c) && clusterMatchesSearch(c, q));
+    const hotClusters = state.teamSlug === "all" ? allHot.slice(0, 40) : allHot;
     const obsDots = phaseWards.filter(w => w.type === "observer" && matchesSideFilter(w) && matchesSearch(w, q));
     const dots = selClusterDots || (state.showAllDots ? obsDots : []);
     return { clusters: hotClusters, dots, totalRawDots: obsDots.length, summarized: false };
@@ -929,9 +931,10 @@ function getOverlayData() {
   // "all" and "players"
   const rawDots = phaseWards.filter(w => matchesSideFilter(w) && wtMatch(w) && matchesSearch(w, q));
   if (rawDots.length > MAX_AUTO_DOTS && !state.showAllDots) {
-    const clusters = state.wardType === "sentry"
+    const allHot = state.wardType === "sentry"
       ? []
-      : computeHotspots(phaseWards).filter(c => clusterMatchesSide(c) && clusterMatchesSearch(c, q)).slice(0, 30);
+      : computeHotspots(phaseWards).filter(c => clusterMatchesSide(c) && clusterMatchesSearch(c, q));
+    const clusters = state.teamSlug === "all" ? allHot.slice(0, 40) : allHot;
     return { clusters, dots: selClusterDots || [], totalRawDots: rawDots.length, summarized: true };
   }
   return { clusters: [], dots: rawDots, totalRawDots: rawDots.length, summarized: false };
@@ -1164,7 +1167,7 @@ function renderPrepBrief() {
 
   const topSpot = hotspots[0];
   const favSub = topSpot
-    ? `Top: <strong>${esc(topSpot.zone)}</strong> (${phaseLabel(topSpot.phase)}, &times;${topSpot.count})`
+    ? `Top: <strong>${esc(topSpot.zone)}</strong> (&times;${topSpot.count} in ${topSpot.distinctGames}g)`
     : "No repeated spots in scope";
 
   const topVis = visionList[0];
@@ -1357,8 +1360,7 @@ function renderCueDeck() {
   const gateList = gateListAll.filter(w => matchesPhaseFilter(w) && matchesSideFilter(w) && matchesSearch(w, q));
   const gateShownRows = gateList.filter(w => state.wardType === "all" ? true : w.type === state.wardType);
   const hotspots = isSenOnly ? [] : computeHotspots(phaseWards)
-    .filter(c => clusterMatchesSide(c) && clusterMatchesSearch(c, q))
-    .slice(0, 30);
+    .filter(c => clusterMatchesSide(c) && clusterMatchesSearch(c, q));
   const allScope = wards.filter(w => w.x != null && w.y != null);
   const allFiltered = allScope.filter(w => matchesPhaseFilter(w) && wtMatch(w) && matchesSideFilter(w) && matchesSearch(w, q));
 
@@ -1368,7 +1370,7 @@ function renderCueDeck() {
   // Clear active lens heading connecting the active Brief card / chip above to the list below
   const lensMap = {
     first: { ico: ICO.bolt, col: "#fbbf24", lbl: isTeamScout ? (isFirstCommon ? `First 2 Wards — Common (${fmtCnt(firstHotspots.length, firstHotspotsAll.length)})` : `First 2 Wards — Placements (${fmtCnt(firstList.length, firstListAll.length)})`) : `First 2 Wards (${fmtCnt(firstList.length, firstListAll.length)})` },
-    tendencies: { ico: ICO.target, col: "#fbbf24", lbl: `Common Spots (${fmtCnt(hotspots.length, Math.min(30, hotspotsAll.length))})` },
+    tendencies: { ico: ICO.target, col: "#fbbf24", lbl: `Common Spots (${fmtCnt(hotspots.length, hotspotsAll.length)})` },
     vision: { ico: ICO.eye, col: "#4ade80", lbl: `High Vision (${fmtCnt(visionList.length, visionListAll.length)})` },
     sneaky: { ico: ICO.axe, col: "#a3e635", lbl: `Tricky / Dodged (${fmtCnt(sneakyList.length, sneakyListAll.length)})` },
     gates: { ico: ICO.gate, col: "#c084fc", lbl: `Twin Gates (${fmtCnt(gateShownRows.length, gateListAll.length)})` },
@@ -1560,7 +1562,8 @@ function renderCueDeck() {
       ? "Common Spots tracks observers only — switch filter to <strong>Obs</strong> or <strong>All</strong>."
       : "No repeated observer spots match the current filters.";
 
-    deck.innerHTML = scopeHint + (hotspots.length ? hotspots.map(c => {
+    const shownHotspots = state.teamSlug === "all" ? hotspots.slice(0, 100) : hotspots;
+    deck.innerHTML = scopeHint + (shownHotspots.length ? shownHotspots.map(c => {
       const col = c.sideLetter === "R" ? "#34d399" : "#f87171";
       const isOpen = state.selectedCluster?.id === c.id;
       const sel = isOpen ? "ward-row-selected" : "";
@@ -1574,7 +1577,7 @@ function renderCueDeck() {
               <span class="px-1.5 py-0.5 rounded font-mono font-bold text-[10px] shrink-0" style="background:rgba(251,191,36,0.16);color:#fbbf24">&times;${c.count}</span>
               <span class="font-semibold truncate text-[11px]">${esc(c.zone)}</span>
               <span class="text-[10px] truncate" style="color:${col}">${esc(c.teamName)} (${c.sideLetter})</span>
-              <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${phaseLabel(c.phase)}</span>
+              <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${c.distinctGames}g</span>
             </div>
             <div class="flex items-center gap-2 font-mono text-[10px] shrink-0">
               <span class="text-[var(--foreground)]">${survPct}% lived</span>
@@ -1760,7 +1763,7 @@ function renderClusterDossier(c) {
     body.innerHTML = `
       <div class="space-y-1.5">
         <div class="text-[11px] text-[var(--foreground)]">
-          Placed <strong>${c.count} times</strong> (${phaseLabel(c.phase)}${c.distinctGames > 1 ? ` across ${c.distinctGames} maps` : ""}) — <strong>${survPct}% survived</strong>, averaging <strong>${fmtCompactDur(c.avgSpot)}</strong> of enemy vision. Click a placement below to watch:
+          Placed <strong>${c.count} times</strong>${c.distinctGames > 1 ? ` across <strong>${c.distinctGames} maps</strong>` : " in 1 map"}${c.phase && c.phase !== "all" ? ` (${phaseLabel(c.phase)})` : ""} — <strong>${survPct}% survived</strong>, averaging <strong>${fmtCompactDur(c.avgSpot)}</strong> of enemy vision. Click a placement below to watch:
         </div>
         <div class="space-y-0.5 max-h-24 overflow-y-auto">
           ${c.members.map(w => `
