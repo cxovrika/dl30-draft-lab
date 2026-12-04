@@ -1058,6 +1058,14 @@ function setLiveTime(sec) {
   drawMap();
 }
 
+function selectWard(w, keepCluster = false) {
+  if (!w) return;
+  state.selectedWardKey = wardKey(w);
+  if (!keepCluster) state.selectedCluster = null;
+  syncUrl();
+  updateAll();
+}
+
 async function jumpToWardReplay(w, customTime = null, autoPlay = true, keepCluster = false) {
   state.replayMatchId = String(w._matchId);
   state.mapMode = "live";
@@ -1414,7 +1422,7 @@ function renderCueDeck() {
         return `
           <div class="flex items-center justify-between gap-2 py-1 px-2 rounded cursor-pointer text-[11px] ${isSel ? "ward-row-selected font-semibold" : "hover:bg-[var(--secondary)]"}" data-inline-cluster-ward="${wk}" data-inline-cid="${esc(c.id)}">
             <span class="inline-flex items-center gap-1.5 min-w-0 truncate">${wardAvatarHtml(w.type, w.team)}${rankBadge}${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${esc(w._shortMatch)} ${w.placed_str}</span><span class="truncate">${esc(w.player_name)}</span></span>
-            <span class="font-mono text-[10px] inline-flex items-center gap-1.5 shrink-0">${rightStat} <span style="color:${accent}">${ICO.play}</span></span>
+            <span class="font-mono text-[10px] inline-flex items-center gap-1.5 shrink-0">${rightStat}</span>
           </div>
         `;
       }).join("");
@@ -1496,7 +1504,7 @@ function renderCueDeck() {
         const w = cl?.members.find(x => wardKey(x) === wk);
         if (w) {
           state.selectedCluster = cl;
-          jumpToWardReplay(w, null, true, true);
+          selectWard(w, true);
         }
       });
       el.addEventListener("mouseenter", () => { state.hoverWardKey = el.dataset.inlineClusterWard; drawMap(); });
@@ -1551,7 +1559,7 @@ function renderCueDeck() {
         return `
           <div class="flex items-center justify-between gap-2 py-1 px-2 rounded cursor-pointer text-[11px] ${isSel ? "ward-row-selected font-semibold" : "hover:bg-[var(--secondary)]"}" data-inline-cluster-ward="${wk}" data-inline-cid="${esc(c.id)}">
             <span class="inline-flex items-center gap-1.5 min-w-0 truncate">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">${esc(w._shortMatch)} ${w.placed_str}</span><span class="truncate">${esc(w.player_name)}</span></span>
-            <span class="font-mono text-[10px] inline-flex items-center gap-1.5 shrink-0">${fmtCompactDur(w.life_s)} <span style="color:#4ade80">${fmtCompactDur(w.spotted_s)} vis</span> <span style="color:#fbbf24">${ICO.play}</span></span>
+            <span class="font-mono text-[10px] inline-flex items-center gap-1.5 shrink-0">${fmtCompactDur(w.life_s)} <span style="color:#4ade80">${fmtCompactDur(w.spotted_s)} vis</span></span>
           </div>
         `;
       }).join("");
@@ -1613,7 +1621,7 @@ function renderCueDeck() {
         const w = cl?.members.find(x => wardKey(x) === wk);
         if (w) {
           state.selectedCluster = cl;
-          jumpToWardReplay(w, null, true, true);
+          selectWard(w, true);
         }
       });
       el.addEventListener("mouseenter", () => { state.hoverWardKey = el.dataset.inlineClusterWard; drawMap(); });
@@ -1712,7 +1720,7 @@ function renderCueDeck() {
     el.addEventListener("click", () => {
       const w = scopeWards().find(x => wardKey(x) === el.dataset.jumpWard);
       if (!w) return;
-      jumpToWardReplay(w);
+      selectWard(w, false);
     });
     el.addEventListener("mouseenter", () => { state.hoverWardKey = el.dataset.jumpWard; drawMap(); });
     el.addEventListener("mouseleave", () => { state.hoverWardKey = null; drawMap(); });
@@ -1735,8 +1743,8 @@ function renderClusterDossier(c) {
     const accent = isObs ? "#fbbf24" : "#38bdf8";
     heading.innerHTML = `<span class="inline-flex items-center gap-1" style="color:${accent}">${ICO.bolt}Common First-2 ${isObs ? "Obs" : "Sentry"}: ${esc(c.zone)} · ${esc(c.teamName)} (${c.sideLetter})</span>`;
     const summaryHtml = isObs
-      ? `Opening Observer placed <strong>${c.count} times</strong> across <strong>${c.distinctGames} map${c.distinctGames === 1 ? "" : "s"}</strong>${c.smokedCount ? ` (<strong>${c.smokedCount}/${c.count} smoked</strong>)` : ""} — <strong>${survPct}% survived</strong>, avg <strong>${fmtCompactDur(c.avgSpot)}</strong> enemy vision. Click a placement to watch:`
-      : `Opening Sentry placed <strong>${c.count} times</strong> across <strong>${c.distinctGames} map${c.distinctGames === 1 ? "" : "s"}</strong> (avg life <strong>${fmtCompactDur(c.avgLife)}</strong>). Click a placement to watch:`;
+      ? `Opening Observer placed <strong>${c.count} times</strong> across <strong>${c.distinctGames} map${c.distinctGames === 1 ? "" : "s"}</strong>${c.smokedCount ? ` (<strong>${c.smokedCount}/${c.count} smoked</strong>)` : ""} — <strong>${survPct}% survived</strong>, avg <strong>${fmtCompactDur(c.avgSpot)}</strong> enemy vision. Click a placement to inspect:`
+      : `Opening Sentry placed <strong>${c.count} times</strong> across <strong>${c.distinctGames} map${c.distinctGames === 1 ? "" : "s"}</strong> (avg life <strong>${fmtCompactDur(c.avgLife)}</strong>). Click a placement to inspect:`;
     body.innerHTML = `
       <div class="space-y-1.5">
         <div class="text-[11px] text-[var(--foreground)]">${summaryHtml}</div>
@@ -1751,7 +1759,7 @@ function renderClusterDossier(c) {
             return `
               <div class="flex items-center justify-between gap-2 py-0.5 px-1.5 rounded bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer text-[11px]" data-cluster-ward="${wardKey(w)}">
                 <span class="inline-flex items-center gap-1 truncate">${wardAvatarHtml(w.type, w.team)}${rankBadge}${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[var(--muted-foreground)]">${esc(w._shortMatch)} ${w.placed_str}</span> ${esc(w.player_name)}</span>
-                <span class="font-mono inline-flex items-center gap-2 shrink-0">${rightStat} ${ICO.play}</span>
+                <span class="font-mono inline-flex items-center gap-2 shrink-0">${rightStat}</span>
               </div>
             `;
           }).join("")}
@@ -1763,13 +1771,13 @@ function renderClusterDossier(c) {
     body.innerHTML = `
       <div class="space-y-1.5">
         <div class="text-[11px] text-[var(--foreground)]">
-          Placed <strong>${c.count} times</strong>${c.distinctGames > 1 ? ` across <strong>${c.distinctGames} maps</strong>` : " in 1 map"}${c.phase && c.phase !== "all" ? ` (${phaseLabel(c.phase)})` : ""} — <strong>${survPct}% survived</strong>, averaging <strong>${fmtCompactDur(c.avgSpot)}</strong> of enemy vision. Click a placement below to watch:
+          Placed <strong>${c.count} times</strong>${c.distinctGames > 1 ? ` across <strong>${c.distinctGames} maps</strong>` : " in 1 map"}${c.phase && c.phase !== "all" ? ` (${phaseLabel(c.phase)})` : ""} — <strong>${survPct}% survived</strong>, averaging <strong>${fmtCompactDur(c.avgSpot)}</strong> of enemy vision. Click a placement below to inspect:
         </div>
         <div class="space-y-0.5 max-h-24 overflow-y-auto">
           ${c.members.map(w => `
             <div class="flex items-center justify-between gap-2 py-0.5 px-1.5 rounded bg-[var(--background)] hover:bg-[var(--secondary)] cursor-pointer text-[11px]" data-cluster-ward="${wardKey(w)}">
               <span class="inline-flex items-center gap-1 truncate">${heroAvatarHtml(w._placerShort, w.team, "hero-ico-sm", w.placer)}<span class="font-mono text-[var(--muted-foreground)]">${esc(w._shortMatch)} ${w.placed_str}</span> ${esc(w.player_name)}</span>
-              <span class="font-mono inline-flex items-center gap-2 shrink-0">${fmtCompactDur(w.life_s)} <span style="color:#4ade80">${fmtCompactDur(w.spotted_s)} vis</span> ${ICO.play}</span>
+              <span class="font-mono inline-flex items-center gap-2 shrink-0">${fmtCompactDur(w.life_s)} <span style="color:#4ade80">${fmtCompactDur(w.spotted_s)} vis</span></span>
             </div>
           `).join("")}
         </div>
@@ -1779,7 +1787,7 @@ function renderClusterDossier(c) {
   body.querySelectorAll("[data-cluster-ward]").forEach(el => {
     el.addEventListener("click", () => {
       const w = c.members.find(x => wardKey(x) === el.dataset.clusterWard);
-      if (w) jumpToWardReplay(w, null, true, true);
+      if (w) selectWard(w, true);
     });
   });
 }
