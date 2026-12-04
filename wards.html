@@ -365,9 +365,10 @@ let mapLoaded = false;
 mapImg.onload = () => { mapLoaded = true; drawMap(); };
 mapImg.src = "./assets/map_742.webp";
 
-const wardImg = { observer: new Image(), sentry: new Image() };
+const wardImg = { observer: new Image(), sentry: new Image(), smoke: new Image() };
 wardImg.observer.onload = () => drawMap();
 wardImg.sentry.onload = () => drawMap();
+wardImg.smoke.onload = () => drawMap();
 
 const state = {
   teamSlug: "all",
@@ -2502,7 +2503,7 @@ function drawMap() {
         if (s && s.alive) pts.push({ x: s.nx * size, y: s.ny * size, smk: s.smoked });
       }
       if (pts.length >= 2) {
-        const rgb = p.team === 2 ? "52,211,153" : "248,113,113";
+        const rgb = p.team === 2 ? "34,197,94" : "239,68,68";
         for (let i = 1; i < pts.length; i++) {
           const p0 = pts[i - 1], p1 = pts[i];
           if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > size * 0.16) continue;
@@ -2744,31 +2745,27 @@ function drawMap() {
 
   // 8. HERO MINIMAP ICONS + WARDING HERO SPOTLIGHT
   if (isLive && curMatch && curMatch._fullLoaded) {
-    const iconR = Math.max(8.0, Math.min(10.5, size * 0.0155)) * invS;
+    const iconR = Math.max(8.2, Math.min(10.5, size * 0.0155)) * invS;
     const orderedPlayers = [...curMatch.players].sort((a, b) => (a.player_id === wardingHeroId ? 1 : 0) - (b.player_id === wardingHeroId ? 1 : 0));
     for (const p of orderedPlayers) {
       const cur = heroCurPos.get(p.player_id);
       if (!cur) continue;
       const hx = cur.nx * size, hy = cur.ny * size;
-      const teamCol = p.team === 2 ? "#34d399" : "#f87171";
+      const isRad = p.team === 2;
+      const teamCol = isRad ? "#22c55e" : "#ef4444";
       const isWardingHero = p.player_id === wardingHeroId;
 
       ctx.save();
       if (!cur.alive) ctx.globalAlpha = 0.35;
+      else if (cur.smoked) ctx.globalAlpha = 0.65;
 
       if (isWardingHero) {
         ctx.beginPath();
         ctx.arc(hx, hy, iconR + 8.5 * invS, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(56,189,248,0.22)";
+        ctx.fillStyle = "rgba(56,189,248,0.20)";
         ctx.fill();
         ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 2.6 * invS;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(hx, hy, iconR + 4.2 * invS, 0, Math.PI * 2);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.0 * invS;
+        ctx.lineWidth = 2.4 * invS;
         ctx.stroke();
 
         const pillTxt = "WARDING";
@@ -2791,32 +2788,26 @@ function drawMap() {
         ctx.textBaseline = "alphabetic";
       }
 
-      if (cur.alive && cur.smoked) {
-        ctx.beginPath();
-        ctx.arc(hx, hy, iconR + 4.0 * invS, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(168,85,247,0.26)";
-        ctx.strokeStyle = "#c084fc";
-        ctx.lineWidth = 1.6 * invS;
-        ctx.fill();
-        ctx.stroke();
-      }
-
       if (cur.alive && spottedHeroIds.has(p.player_id)) {
         ctx.beginPath();
-        ctx.arc(hx, hy, iconR + 4.0 * invS, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(250,204,21,0.22)";
+        ctx.arc(hx, hy, iconR + 4.4 * invS, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(250,204,21,0.20)";
         ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 2.2 * invS;
+        ctx.lineWidth = 2.1 * invS;
         ctx.fill();
         ctx.stroke();
       }
 
+      // Crisp circular team border: thin dark hairline + bold vivid green/red ring
       ctx.beginPath();
       ctx.arc(hx, hy, iconR + 1.5 * invS, 0, Math.PI * 2);
       ctx.fillStyle = "#0f172a";
       ctx.fill();
-      ctx.strokeStyle = isWardingHero ? "#ffffff" : teamCol;
-      ctx.lineWidth = (isWardingHero ? 2.6 : 2.2) * invS;
+      ctx.strokeStyle = "rgba(0,0,0,0.9)";
+      ctx.lineWidth = 3.8 * invS;
+      ctx.stroke();
+      ctx.strokeStyle = teamCol;
+      ctx.lineWidth = 2.6 * invS;
       ctx.stroke();
 
       const img = getHeroCanvasImg(p.hero_short, p.hero);
@@ -2835,6 +2826,32 @@ function drawMap() {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText((p.hero || "?").slice(0, 2).toUpperCase(), hx, hy);
+      }
+
+      // Crisp mini Smoke of Deceit badge on bottom-right corner at full 100% opacity
+      if (cur.alive && cur.smoked) {
+        const br = 5.6 * invS;
+        const bx = hx + iconR * 0.78, by = hy + iconR * 0.78;
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fillStyle = "#3b0764";
+        ctx.fill();
+        if (wardImg.smoke && wardImg.smoke.complete && wardImg.smoke.naturalWidth > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(bx, by, br - 0.6 * invS, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(wardImg.smoke, bx - br, by - br, br * 2, br * 2);
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.strokeStyle = "#e9d5ff";
+        ctx.lineWidth = 1.3 * invS;
+        ctx.stroke();
+        ctx.restore();
       }
 
       if (!cur.alive) {
@@ -3242,9 +3259,9 @@ function syncSidePills() {
   const cAll = document.getElementById("sideCntAll");
   const cRad = document.getElementById("sideCntRad");
   const cDire = document.getElementById("sideCntDire");
-  if (cAll) cAll.textContent = INDEX ? `(${bothGames})` : "";
-  if (cRad) cRad.textContent = INDEX ? `(${radGames})` : "";
-  if (cDire) cDire.textContent = INDEX ? `(${direGames})` : "";
+  if (cAll) cAll.textContent = INDEX ? `${bothGames}g` : "";
+  if (cRad) cRad.textContent = INDEX ? `${radGames}g` : "";
+  if (cDire) cDire.textContent = INDEX ? `${direGames}g` : "";
   const tips = {
     all: `${bothGames} map${bothGames === 1 ? "" : "s"} total (Radiant + Dire)`,
     rad: `${radGames} Radiant map${radGames === 1 ? "" : "s"} in current selection`,
@@ -3464,12 +3481,17 @@ document.querySelectorAll("#phaseBtns button[data-phase]").forEach(btn => {
 function renderLegend() {
   const el = document.getElementById("legendRow");
   if (!el) return;
+  const smkIco = WARD_ICONS.smoke_of_deceit
+    ? `<img src="${WARD_ICONS.smoke_of_deceit}" class="inline-block w-3 h-3 rounded-full border border-purple-300" alt="Smoke" />`
+    : `<span class="inline-block w-2.5 h-2.5 rounded-full border border-purple-300 bg-purple-600"></span>`;
   el.innerHTML = `
     <div class="flex flex-wrap items-center gap-2.5">
-      <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 2)}Rad</span>
-      <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 3)}Dire</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full border-2 border-[#22c55e] bg-[#0f172a]"></span>Rad</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full border-2 border-[#ef4444] bg-[#0f172a]"></span>Dire</span>
+      <span class="inline-flex items-center gap-1">${smkIco}Smoked</span>
+      <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer")}Obs</span>
       <span class="inline-flex items-center gap-1">${wardAvatarHtml("sentry")}Sen</span>
-      <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#fde047"></span>Spotting</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#fde047"></span>Spot</span>
       <span class="inline-flex items-center gap-0.5"><span class="inline-block w-2 h-2 rounded-full" style="background:#4ade80"></span><span class="inline-block w-2 h-2 rounded-full" style="background:#fb7185"></span>Creeps</span>
       ${state.showNeutrals ? `<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:#9ca3af"></span>Neutrals</span>` : ""}
       ${state.showCampBoxes ? `<span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2 rounded-[2px] border border-dashed" style="border-color:rgba(250,204,21,0.85);background:rgba(250,204,21,0.12)"></span>Camps</span>` : ""}
@@ -3523,6 +3545,7 @@ window.addEventListener("resize", fitMapSquare);
     HERO_PORTRAITS = hPortraits || {};
     if (WARD_ICONS.ward_observer) wardImg.observer.src = WARD_ICONS.ward_observer;
     if (WARD_ICONS.ward_sentry) wardImg.sentry.src = WARD_ICONS.ward_sentry;
+    if (WARD_ICONS.smoke_of_deceit) wardImg.smoke.src = WARD_ICONS.smoke_of_deceit;
 
     document.getElementById("btnTypeObs").innerHTML = `${wardAvatarHtml("observer")}<span>Obs</span>`;
     document.getElementById("btnTypeSen").innerHTML = `${wardAvatarHtml("sentry")}<span>Sen</span>`;
