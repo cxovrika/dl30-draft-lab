@@ -135,11 +135,13 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 text-[var(--muted-foreground)]">
-            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkVision" type="checkbox" checked class="accent-[var(--primary)]" /><span>Radii</span></label>
-            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkChains" type="checkbox" checked class="accent-[var(--primary)]" /><span>Chains</span></label>
-            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkCreeps" type="checkbox" checked class="accent-[var(--primary)]" /><span>Creeps</span></label>
-            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkLandmarks" type="checkbox" checked class="accent-[var(--primary)]" /><span>Gates</span></label>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--muted-foreground)]">
+            <label class="flex items-center gap-1 cursor-pointer select-none whitespace-nowrap"><input id="chkVision" type="checkbox" checked class="accent-[var(--primary)]" /><span>Radii</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none whitespace-nowrap"><input id="chkChains" type="checkbox" checked class="accent-[var(--primary)]" /><span>Chains</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none whitespace-nowrap"><input id="chkCreeps" type="checkbox" checked class="accent-[var(--primary)]" /><span>Creeps</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none whitespace-nowrap" title="Show live neutral creep camps in grey (Live Replay)"><input id="chkNeutrals" type="checkbox" class="accent-[var(--primary)]" /><span>Neutrals</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none whitespace-nowrap" title="Show approximate Patch 7.42 neutral camp spawn / stack boxes (centered on exact spawners)"><input id="chkCampBoxes" type="checkbox" class="accent-[var(--primary)]" /><span>Camp boxes</span></label>
+            <label class="flex items-center gap-1 cursor-pointer select-none whitespace-nowrap"><input id="chkLandmarks" type="checkbox" checked class="accent-[var(--primary)]" /><span>Gates</span></label>
           </div>
         </div>
 
@@ -153,8 +155,8 @@
                 <button id="btnBack5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
                 <button id="btnFwd5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
                 <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Playback speed">
-                  <option value="1">1&times;</option>
-                  <option value="2" selected>2&times;</option>
+                  <option value="1" selected>1&times;</option>
+                  <option value="2">2&times;</option>
                   <option value="4">4&times;</option>
                   <option value="8">8&times;</option>
                 </select>
@@ -307,6 +309,38 @@ const PULL_CAMPS_742 = [
   { name: "Bot large camp", lane: "bot", ownerTeam: 2, x: 21033, y: 12685 },
 ];
 
+// Approximate Patch 7.42 neutral camp spawn / stack boxes centered on exact CDOTA_NeutralSpawner coordinates
+const CAMP_BOXES_742 = [
+  { id: 1, t: "L", x0: 7661, y0: 15461, x1: 8481, y1: 16201 },
+  { id: 2, t: "S", x0: 8051, y0: 14246, x1: 8671, y1: 14846 },
+  { id: 3, t: "A", x0: 10909, y0: 15878, x1: 11829, y1: 16698 },
+  { id: 4, t: "L", x0: 11100, y0: 19949, x1: 11940, y1: 20669 },
+  { id: 6, t: "M", x0: 12011, y0: 17046, x1: 12731, y1: 17706 },
+  { id: 7, t: "S", x0: 12158, y0: 20913, x1: 12788, y1: 21553 },
+  { id: 9, t: "M", x0: 13428, y0: 19904, x1: 14148, y1: 20564 },
+  { id: 10, t: "M", x0: 13609, y0: 7693, x1: 14329, y1: 8312 },
+  { id: 11, t: "M", x0: 14041, y0: 11239, x1: 14761, y1: 11899 },
+  { id: 12, t: "L", x0: 14520, y0: 12658, x1: 15340, y1: 13398 },
+  { id: 13, t: "FM", x0: 15152, y0: 20974, x1: 15912, y1: 21674 },
+  { id: 14, t: "FM", x0: 16340, y0: 23730, x1: 17100, y1: 24430 },
+  { id: 15, t: "FM", x0: 15284, y0: 8338, x1: 16044, y1: 9038 },
+  { id: 16, t: "FM", x0: 16190, y0: 10837, x1: 16950, y1: 11537 },
+  { id: 17, t: "L", x0: 17038, y0: 18594, x1: 17858, y1: 19334 },
+  { id: 18, t: "M", x0: 17248, y0: 20230, x1: 17968, y1: 20890 },
+  { id: 19, t: "M", x0: 17946, y0: 12079, x1: 18666, y1: 12739 },
+  { id: 20, t: "M", x0: 18040, y0: 23950, x1: 18760, y1: 24610 },
+  { id: 22, t: "M", x0: 19416, y0: 14646, x1: 20136, y1: 15306 },
+  { id: 23, t: "S", x0: 20087, y0: 11017, x1: 20777, y1: 11657 },
+  { id: 24, t: "A", x0: 20276, y0: 16022, x1: 21196, y1: 16842 },
+  { id: 25, t: "L", x0: 20673, y0: 12255, x1: 21513, y1: 13035 },
+  { id: 27, t: "L", x0: 23902, y0: 15894, x1: 24722, y1: 16634 },
+  { id: 28, t: "S", x0: 24504, y0: 17347, x1: 25124, y1: 17947 },
+  { id: 29, t: "M", x0: 9616, y0: 23870, x1: 10336, y1: 24530 },
+  { id: 30, t: "FS", x0: 11826, y0: 24214, x1: 12486, y1: 24834 },
+  { id: 31, t: "FS", x0: 20574, y0: 7738, x1: 21234, y1: 8358 },
+  { id: 32, t: "M", x0: 22736, y0: 8422, x1: 23456, y1: 9082 },
+];
+
 let INDEX = null;
 let WARD_ICONS = {};
 let HERO_MINIMAP = {};
@@ -341,6 +375,8 @@ const state = {
   showVision: true,
   showChains: true,
   showCreeps: true,
+  showNeutrals: false,
+  showCampBoxes: false,
   showLandmarks: true,
   showClusters: true,
   showAllDots: false,
@@ -349,7 +385,7 @@ const state = {
   liveTime: 0,
   maxTime: 2400,
   playing: false,
-  speed: 2,
+  speed: 1,
   zoom: 1,
   panX: 0,
   panY: 0,
@@ -835,6 +871,30 @@ function filteredMapWards() {
   });
 }
 
+function unpackDeltaFrames(raw, meta) {
+  if (!raw || !raw.length || !meta) return [];
+  if (meta.format !== "delta" && meta.format !== "unit_delta") return raw;
+  const total = Math.max(0, meta.count || 0);
+  const frames = new Array(total);
+  const active = new Map();
+  let di = 0;
+  for (let fi = 0; fi < total; fi++) {
+    while (di < raw.length && raw[di][0] === fi) {
+      const evs = raw[di][1] || [];
+      for (const item of evs) {
+        if (typeof item === "number") {
+          active.delete(-item);
+        } else {
+          active.set(item[0], item);
+        }
+      }
+      di++;
+    }
+    frames[fi] = active.size ? Array.from(active.values()) : [];
+  }
+  return frames;
+}
+
 // On-Demand Full Match Loader
 async function ensureFullMatch(matchId) {
   const idStr = String(matchId);
@@ -855,8 +915,20 @@ async function ensureFullMatch(matchId) {
     .then(full => {
       m.trajectories = full.trajectories || {};
       m.traj_meta = full.traj_meta || null;
-      m.lane_waves = full.lane_waves || [];
       m.lane_waves_meta = full.lane_waves_meta || null;
+      if (m.lane_waves_meta?.format === "unit_delta") {
+        m._laneIsUnit = true;
+        m._laneRadFrames = unpackDeltaFrames(full.lane_waves?.r, m.lane_waves_meta);
+        m._laneDireFrames = unpackDeltaFrames(full.lane_waves?.d, m.lane_waves_meta);
+        m.lane_waves = [];
+      } else {
+        m._laneIsUnit = false;
+        m.lane_waves = full.lane_waves || [];
+      }
+      m.neutral_waves_meta = full.neutral_waves_meta || null;
+      m._neutralIsUnit = m.neutral_waves_meta?.format === "unit_delta";
+      m._neutralFrames = unpackDeltaFrames(full.neutral_waves, m.neutral_waves_meta);
+      m._hasNeutrals = m._neutralFrames.length > 0;
       m.towers = full.towers || [];
       m.kills = full.kills || [];
       m.landmarks = full.landmarks || m.landmarks;
@@ -1718,36 +1790,69 @@ function sampleHeroAt(match, pid, tSec) {
   return { nx: nx / 1000, ny: ny / 1000, alive: Boolean(fl & 1), smoked: Boolean(fl & 2) };
 }
 
+function interpTrackedEntities(arr0, arr1, i0, i1, a, isUnit) {
+  if (!arr0 || !arr0.length) return [];
+  const map1 = new Map();
+  if (arr1) for (const item of arr1) map1.set(item[0], item);
+  const out = [];
+  for (const item of arr0) {
+    const id = item[0], x0 = item[1], y0 = item[2], c0 = isUnit ? 1 : (item[3] || 1);
+    const m1 = (i0 !== i1) ? map1.get(id) : null;
+    if (m1) {
+      const x1 = m1[1], y1 = m1[2], c1 = isUnit ? 1 : (m1[3] || 1);
+      const jump = Math.hypot(x1 - x0, y1 - y0) > 140;
+      const nx = (jump ? (a < 0.5 ? x0 : x1) : (x0 + (x1 - x0) * a)) / 1000;
+      const ny = (jump ? (a < 0.5 ? y0 : y1) : (y0 + (y1 - y0) * a)) / 1000;
+      out.push({ nx, ny, cnt: isUnit ? 1 : Math.round(c0 + (c1 - c0) * a), unit: isUnit });
+    } else if (i0 === i1) {
+      out.push({ nx: x0 / 1000, ny: y0 / 1000, cnt: c0, unit: isUnit });
+    } else {
+      out.push({ nx: x0 / 1000, ny: y0 / 1000, cnt: c0, unit: isUnit, alpha: 1 - a });
+    }
+  }
+  return out;
+}
+
 function sampleLaneWavesAt(match, tSec) {
   const wm = match?.lane_waves_meta;
+  if (!wm || tSec < wm.start_s) return { r: [], d: [] };
+  if (match._laneIsUnit) {
+    const rf = match._laneRadFrames, df = match._laneDireFrames;
+    if (!rf || !rf.length) return { r: [], d: [] };
+    const fIdx = (tSec - wm.start_s) / wm.step_s;
+    const maxIdx = rf.length - 1;
+    const i0 = Math.max(0, Math.min(maxIdx, Math.floor(fIdx)));
+    const i1 = Math.max(0, Math.min(maxIdx, Math.ceil(fIdx)));
+    const a = Math.max(0, Math.min(1, fIdx - i0));
+    return {
+      r: interpTrackedEntities(rf[i0], rf[i1], i0, i1, a, true),
+      d: interpTrackedEntities(df?.[i0], df?.[i1], i0, i1, a, true),
+    };
+  }
   const frames = match?.lane_waves;
-  if (!wm || !frames || !frames.length || tSec < wm.start_s) return { r: [], d: [] };
+  if (!frames || !frames.length) return { r: [], d: [] };
   const fIdx = (tSec - wm.start_s) / wm.step_s;
   const maxIdx = frames.length - 1;
   const i0 = Math.max(0, Math.min(maxIdx, Math.floor(fIdx)));
   const i1 = Math.max(0, Math.min(maxIdx, Math.ceil(fIdx)));
   const a = Math.max(0, Math.min(1, fIdx - i0));
   const fr0 = frames[i0], fr1 = frames[i1];
-
-  const interpTeam = (arr0, arr1) => {
-    if (!arr0 || !arr0.length) return [];
-    const map1 = new Map();
-    if (arr1) for (const item of arr1) map1.set(item[0], item);
-    const out = [];
-    for (const [wid, x0, y0, c0] of arr0) {
-      const m1 = (i0 !== i1) ? map1.get(wid) : null;
-      if (m1) {
-        const [, x1, y1, c1] = m1;
-        out.push({ nx: (x0 + (x1 - x0) * a) / 1000, ny: (y0 + (y1 - y0) * a) / 1000, cnt: Math.round(c0 + (c1 - c0) * a) });
-      } else if (i0 === i1) {
-        out.push({ nx: x0 / 1000, ny: y0 / 1000, cnt: c0 });
-      } else {
-        out.push({ nx: x0 / 1000, ny: y0 / 1000, cnt: c0, alpha: 1 - a });
-      }
-    }
-    return out;
+  return {
+    r: interpTrackedEntities(fr0.r, fr1.r, i0, i1, a, false),
+    d: interpTrackedEntities(fr0.d, fr1.d, i0, i1, a, false),
   };
-  return { r: interpTeam(fr0.r, fr1.r), d: interpTeam(fr0.d, fr1.d) };
+}
+
+function sampleNeutralWavesAt(match, tSec) {
+  const nm = match?.neutral_waves_meta;
+  const frames = match?._neutralFrames;
+  if (!nm || !frames || !frames.length || tSec < nm.start_s) return [];
+  const fIdx = (tSec - nm.start_s) / nm.step_s;
+  const maxIdx = frames.length - 1;
+  const i0 = Math.max(0, Math.min(maxIdx, Math.floor(fIdx)));
+  const i1 = Math.max(0, Math.min(maxIdx, Math.ceil(fIdx)));
+  const a = Math.max(0, Math.min(1, fIdx - i0));
+  return interpTrackedEntities(frames[i0], frames[i1], i0, i1, a, Boolean(match._neutralIsUnit));
 }
 
 // VIDEO-PLAYER STYLE INTERACTIVE TIMELINE SCRUBBER
@@ -2002,6 +2107,9 @@ function drawMap() {
 
   const heroCurPos = new Map();
   const smoothWaves = (isLive && curMatch && curMatch._fullLoaded) ? sampleLaneWavesAt(curMatch, state.liveTime) : { r: [], d: [] };
+  const smoothNeutrals = (isLive && curMatch && curMatch._fullLoaded && state.showNeutrals && curMatch._hasNeutrals)
+    ? sampleNeutralWavesAt(curMatch, state.liveTime)
+    : [];
   if (isLive && curMatch && curMatch._fullLoaded) {
     for (const p of curMatch.players) {
       const cur = sampleHeroAt(curMatch, p.player_id, state.liveTime);
@@ -2013,24 +2121,27 @@ function drawMap() {
   const isWardLeadup = Boolean(selWard && selWard.placed_s != null && state.liveTime >= selWard.placed_s - 6.5 && state.liveTime <= selWard.placed_s + 1.5);
   const wardingHeroId = isWardLeadup ? selWard.player_id : null;
 
-  // 1. Towers & Smooth Circular Lane Creeps
-  if (isLive && curMatch && curMatch._fullLoaded && state.showCreeps) {
-    const t = state.liveTime;
-    const twHalf = 4.0 * invS;
-    for (const tw of (curMatch.towers || [])) {
-      if (tw.death_s != null && t >= tw.death_s) continue;
-      const tx = (tw.qx / 1000) * size, ty = (tw.qy / 1000) * size;
-      ctx.fillStyle = tw.team === 2 ? "#22c55e" : "#ef4444";
-      ctx.strokeStyle = "rgba(0,0,0,0.9)";
-      ctx.lineWidth = 1.3 * invS;
-      ctx.fillRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
-      ctx.strokeRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
-    }
-
+  // 1. Towers, Smooth Circular Lane Creeps, & Grey Neutral Creeps
+  if (isLive && curMatch && curMatch._fullLoaded && (state.showCreeps || state.showNeutrals)) {
     const drawCircularWaves = (arr, fill) => {
       const pipR = 3.5 * invS;
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = "rgba(0,0,0,0.88)";
+      ctx.lineWidth = 1.1 * invS;
       for (const cw of arr) {
         const wx = cw.nx * size, wy = cw.ny * size;
+        if (cw.unit) {
+          if (cw.alpha != null) {
+            ctx.save();
+            ctx.globalAlpha = cw.alpha;
+          }
+          ctx.beginPath();
+          ctx.arc(wx, wy, pipR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          if (cw.alpha != null) ctx.restore();
+          continue;
+        }
         const pips = Math.min(3, Math.max(1, Math.ceil(cw.cnt / 2)));
         const offsets = pips === 1 ? [[0, 0]] : (pips === 2 ? [[-3.3 * invS, -1.1 * invS], [3.3 * invS, 1.1 * invS]] : [[-3.6 * invS, 2.0 * invS], [0, -3.0 * invS], [3.6 * invS, 2.0 * invS]]);
         ctx.save();
@@ -2038,22 +2149,65 @@ function drawMap() {
         for (const [ox, oy] of offsets) {
           ctx.beginPath();
           ctx.arc(wx + ox, wy + oy, pipR, 0, Math.PI * 2);
-          ctx.fillStyle = fill;
           ctx.fill();
-          ctx.strokeStyle = "rgba(0,0,0,0.88)";
-          ctx.lineWidth = 1.1 * invS;
           ctx.stroke();
         }
         ctx.restore();
       }
     };
-    drawCircularWaves(smoothWaves.r, "#4ade80");
-    drawCircularWaves(smoothWaves.d, "#fb7185");
+
+    if (state.showCreeps) {
+      const t = state.liveTime;
+      const twHalf = 4.0 * invS;
+      for (const tw of (curMatch.towers || [])) {
+        if (tw.death_s != null && t >= tw.death_s) continue;
+        const tx = (tw.qx / 1000) * size, ty = (tw.qy / 1000) * size;
+        ctx.fillStyle = tw.team === 2 ? "#22c55e" : "#ef4444";
+        ctx.strokeStyle = "rgba(0,0,0,0.9)";
+        ctx.lineWidth = 1.3 * invS;
+        ctx.fillRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
+        ctx.strokeRect(tx - twHalf, ty - twHalf, twHalf * 2, twHalf * 2);
+      }
+      drawCircularWaves(smoothWaves.r, "#4ade80");
+      drawCircularWaves(smoothWaves.d, "#fb7185");
+    }
+
+    if (state.showNeutrals && smoothNeutrals.length) {
+      drawCircularWaves(smoothNeutrals, "#9ca3af");
+    }
   }
 
   // 1b. Approximate Real-Time Fog of War
   if (fogActive) {
     renderFogOfWar(size, dpr, pxPerWorld, curMatch, state.liveTime, heroCurPos, smoothWaves);
+  }
+
+  // 1c. Patch 7.42 Neutral Camp Spawn / Stack Boxes (visible over fog in Live & Overlay)
+  if (state.showCampBoxes) {
+    ctx.save();
+    ctx.setLineDash([4 * invS, 2.5 * invS]);
+    ctx.lineWidth = 1.3 * invS;
+    for (const cb of CAMP_BOXES_742) {
+      const [nx0, ny0] = worldToNorm(cb.x0, cb.y1);
+      const [nx1, ny1] = worldToNorm(cb.x1, cb.y0);
+      const rx = nx0 * size, ry = ny0 * size;
+      const rw = (nx1 - nx0) * size, rh = (ny1 - ny0) * size;
+      ctx.fillStyle = "rgba(250, 204, 21, 0.09)";
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.78)";
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeRect(rx, ry, rw, rh);
+      if (state.zoom >= 1.35) {
+        ctx.save();
+        ctx.setLineDash([]);
+        ctx.font = `700 ${(9.5 * invS).toFixed(1)}px ui-monospace, monospace`;
+        ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+        ctx.fillText(cb.t, rx + 3 * invS, ry + 10 * invS);
+        ctx.fillStyle = "rgba(253, 224, 71, 0.92)";
+        ctx.fillText(cb.t, rx + 2.3 * invS, ry + 9.3 * invS);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   }
 
   // 2. Twin Gates & Roshan Landmarks
@@ -2592,6 +2746,26 @@ function drawMap() {
     ctx.restore();
   }
 
+  if (state.showNeutrals && isLive && curMatch && curMatch._fullLoaded && !curMatch._hasNeutrals) {
+    ctx.save();
+    const msg = "Neutrals pending backfill for this replay";
+    ctx.font = "500 10px ui-sans-serif, system-ui, sans-serif";
+    const mw = ctx.measureText(msg).width;
+    const bx = size - mw - 22, by = size - 28;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+    ctx.beginPath();
+    ctx.roundRect(bx, by, mw + 16, 20, 5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.30)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(msg, bx + 8, by + 10);
+    ctx.restore();
+  }
+
   drawTimelineScrubber();
 }
 
@@ -2763,6 +2937,8 @@ function syncUrl() {
     replay: (liveOn && isTeamScout && replayId) ? replayId : null,
     ward: state.selectedWardKey || null,
     t: liveOn ? Math.round(state.liveTime) : null,
+    neutrals: state.showNeutrals ? "1" : null,
+    camps: state.showCampBoxes ? "1" : null,
   });
 }
 
@@ -3111,9 +3287,27 @@ document.querySelectorAll("#phaseBtns button[data-phase]").forEach(btn => {
   });
 });
 
+function renderLegend() {
+  const el = document.getElementById("legendRow");
+  if (!el) return;
+  el.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2.5">
+      <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 2)}Rad</span>
+      <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 3)}Dire</span>
+      <span class="inline-flex items-center gap-1">${wardAvatarHtml("sentry")}Sen</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#fde047"></span>Spotting</span>
+      <span class="inline-flex items-center gap-0.5"><span class="inline-block w-2 h-2 rounded-full" style="background:#4ade80"></span><span class="inline-block w-2 h-2 rounded-full" style="background:#fb7185"></span>Creeps</span>
+      ${state.showNeutrals ? `<span class="inline-flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-full" style="background:#9ca3af"></span>Neutrals</span>` : ""}
+      ${state.showCampBoxes ? `<span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2 rounded-[2px] border border-dashed" style="border-color:rgba(250,204,21,0.85);background:rgba(250,204,21,0.12)"></span>Camps</span>` : ""}
+    </div>
+  `;
+}
+
 document.getElementById("chkVision").addEventListener("change", e => { state.showVision = e.target.checked; drawMap(); });
 document.getElementById("chkChains").addEventListener("change", e => { state.showChains = e.target.checked; drawMap(); });
 document.getElementById("chkCreeps").addEventListener("change", e => { state.showCreeps = e.target.checked; drawMap(); });
+document.getElementById("chkNeutrals").addEventListener("change", e => { state.showNeutrals = e.target.checked; renderLegend(); syncUrl(); drawMap(); });
+document.getElementById("chkCampBoxes").addEventListener("change", e => { state.showCampBoxes = e.target.checked; renderLegend(); syncUrl(); drawMap(); });
 document.getElementById("chkLandmarks").addEventListener("change", e => { state.showLandmarks = e.target.checked; drawMap(); });
 document.getElementById("chkClusters").addEventListener("change", e => { state.showClusters = e.target.checked; drawMap(); });
 document.getElementById("chkAllDots").addEventListener("change", e => { state.showAllDots = e.target.checked; drawMap(); });
@@ -3162,15 +3356,7 @@ window.addEventListener("resize", fitMapSquare);
     const listSenBtn = document.getElementById("btnListTypeSen");
     if (listObsBtn) listObsBtn.innerHTML = `${wardAvatarHtml("observer")}<span>Obs</span>`;
     if (listSenBtn) listSenBtn.innerHTML = `${wardAvatarHtml("sentry")}<span>Sen</span>`;
-    document.getElementById("legendRow").innerHTML = `
-      <div class="flex items-center gap-2.5">
-        <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 2)}Rad</span>
-        <span class="inline-flex items-center gap-1">${wardAvatarHtml("observer", 3)}Dire</span>
-        <span class="inline-flex items-center gap-1">${wardAvatarHtml("sentry")}Sen</span>
-        <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-0.5" style="background:#fde047"></span>Spotting</span>
-        <span class="inline-flex items-center gap-0.5"><span class="inline-block w-2 h-2 rounded-full" style="background:#4ade80"></span><span class="inline-block w-2 h-2 rounded-full" style="background:#fb7185"></span>Creeps</span>
-      </div>
-    `;
+    renderLegend();
 
     const teamMap = new Map();
     for (const m of (INDEX.matches || [])) {
@@ -3249,6 +3435,20 @@ window.addEventListener("resize", fitMapSquare);
     const reqReplay = qp.get("replay");
     const reqWard = qp.get("ward");
     const reqT = qp.get("t");
+    const reqNeutrals = qp.get("neutrals");
+    const reqCamps = qp.get("camps");
+
+    if (reqNeutrals === "1") {
+      state.showNeutrals = true;
+      const cn = document.getElementById("chkNeutrals");
+      if (cn) cn.checked = true;
+    }
+    if (reqCamps === "1") {
+      state.showCampBoxes = true;
+      const cc = document.getElementById("chkCampBoxes");
+      if (cc) cc.checked = true;
+    }
+    if (state.showNeutrals || state.showCampBoxes) renderLegend();
 
     if (reqTeam && teamMap.has(reqTeam)) state.teamSlug = reqTeam;
     else if (reqTeam) {

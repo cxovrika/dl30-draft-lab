@@ -206,8 +206,9 @@ def cluster_waves_cc(
 class WaveTracker:
     """Assigns stable wave IDs across 2s frames by entity-ID overlap (fallback: proximity)."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_dist: float = 1100.0) -> None:
         self._next_id = 1
+        self._max_dist = max_dist
         self._prev: list[tuple[int, frozenset[int], float, float]] = []
 
     def update(
@@ -224,7 +225,7 @@ class WaveTracker:
                     continue
                 overlap = len(eids & peids)
                 dist = math.hypot(mx - px, my - py)
-                if overlap > 0 or dist <= 1100.0:
+                if overlap > 0 or dist <= self._max_dist:
                     score = (overlap, -dist)
                     if score > best_score:
                         best_score = score
@@ -240,6 +241,25 @@ class WaveTracker:
             out.append([wid, qx, qy, cnt])
         self._prev = new_prev
         return out
+
+
+def encode_unit_deltas(frames: list[list[list[int]]]) -> list[list[Any]]:
+    """Compress per-unit frames into sparse deltas: [frame_idx, [[uid,qx,qy]|-uid, ...]]."""
+    sparse: list[list[Any]] = []
+    prev_by_id: dict[int, tuple[int, int]] = {}
+    for fi, fr in enumerate(frames):
+        cur_by_id = {u[0]: (u[1], u[2]) for u in fr}
+        ev: list[Any] = []
+        for uid, (qx, qy) in cur_by_id.items():
+            if prev_by_id.get(uid) != (qx, qy):
+                ev.append([uid, qx, qy])
+        for uid in prev_by_id:
+            if uid not in cur_by_id:
+                ev.append(-uid)
+        if ev:
+            sparse.append([fi, ev])
+        prev_by_id = cur_by_id
+    return sparse
 
 
 def build_canonical_meta(match_id: int, cached: dict[str, Any], od: dict[str, Any]) -> dict[str, Any]:
@@ -294,6 +314,7 @@ def parse_dem_single_pass(
 
     ward_classes = frozenset({"CDOTA_NPC_Observer_Ward", "CDOTA_NPC_Observer_Ward_TrueSight"})
     creep_classes = frozenset({"CDOTA_BaseNPC_Creep_Lane", "CDOTA_BaseNPC_Creep_Siege"})
+    neutral_class = "CDOTA_BaseNPC_Creep_Neutral"
     tower_class = "CDOTA_BaseNPC_Tower"
     landmark_classes = frozenset(
         {
@@ -326,17 +347,30 @@ def parse_dem_single_pass(
     smoke_ext.attach(p)
     vmod_ext.attach(p)
 
-    # Combined lightweight entity hook: ward Z/serial + landmarks + towers + live lane creeps
+    # Combined lightweight entity hook: ward Z/serial + landmarks + towers + individual live lane & neutral creeps
     prev_ward_ls: dict[int, int] = {}
     ward_spawns: list[dict[str, Any]] = []
     landmarks: dict[tuple[str, int], dict[str, Any]] = {}
-    live_creeps: dict[int, tuple[int, float, float]] = {}
+    live_creeps: dict[int, tuple[int, int, float, float]] = {}  # idx -> (uid, team, x, y)
+    live_neutrals: dict[int, tuple[int, float, float]] = {}     # idx -> (uid, x, y)
+    unit_uid_map: dict[tuple[int, int], int] = {}
+    next_unit_uid = 1
     towers: dict[int, dict[str, Any]] = {}
-    rad_tracker = WaveTracker()
-    dire_tracker = WaveTracker()
     wave_step_s = 2
     next_wave_s = 0
-    wave_frames: list[dict[str, Any]] = []
+    rad_unit_frames: list[list[list[int]]] = []
+    dire_unit_frames: list[list[list[int]]] = []
+    neutral_unit_frames: list[list[list[int]]] = []
+
+    def get_unit_uid(idx: int, serial: int) -> int:
+        nonlocal next_unit_uid
+        key = (idx, serial)
+        uid = unit_uid_map.get(key)
+        if uid is None:
+            uid = next_unit_uid
+            next_unit_uid += 1
+            unit_uid_map[key] = uid
+        return uid
 
     def read_z(entity: Entity) -> float | None:
         fields = entity._resolve_fields(z_fields)
@@ -366,7 +400,26 @@ def parse_dem_single_pass(
                 return
             pos = _pos(ent)
             if pos is not None:
-                live_creeps[idx] = (team, pos[0], pos[1])
+                uid = get_unit_uid(idx, ent.get_serial())
+                live_creeps[idx] = (uid, team, pos[0], pos[1])
+            return
+
+        if cls == neutral_class:
+            if op.has(EntityOp.DELETED | EntityOp.LEFT):
+                live_neutrals.pop(idx, None)
+                return
+            fields = ent._resolve_fields(unit_fields)
+            ls = ent._get_int32_resolved(fields[0])
+            team = ent._get_int32_resolved(fields[1]) or 0
+            waiting = bool(ent._get_bool_resolved(fields[2]))
+            effects = ent._get_int32_resolved(fields[3]) or 0
+            if (ls is not None and ls != 0) or waiting or (effects & 32) or team != 4:
+                live_neutrals.pop(idx, None)
+                return
+            pos = _pos(ent)
+            if pos is not None:
+                uid = get_unit_uid(idx, ent.get_serial())
+                live_neutrals[idx] = (uid, pos[0], pos[1])
             return
 
         if cls == tower_class:
@@ -425,30 +478,38 @@ def parse_dem_single_pass(
                     }
                 )
 
-    def on_tick(tick: int) -> None:
+    def on_tick(_net_tick: int) -> None:
         nonlocal next_wave_s
         if post_game_ticks:
             return
-        if p.game_start_tick is None or tick < p.game_start_tick:
+        rt = p.tick
+        if p.game_start_tick is None or rt < p.game_start_tick:
             return
         clock = p.game_clock
-        gs = clock.game_seconds_at(tick) if clock is not None else (tick - p.game_start_tick) / 30.0
+        gs = clock.game_seconds_at(rt) if clock is not None else (rt - p.game_start_tick) / 30.0
         if gs is None or gs < next_wave_s:
             return
         while next_wave_s <= gs:
-            rad_list = [(eid, x, y) for eid, (tm, x, y) in live_creeps.items() if tm == 2]
-            dire_list = [(eid, x, y) for eid, (tm, x, y) in live_creeps.items() if tm == 3]
-            wave_frames.append(
-                {
-                    "r": rad_tracker.update(cluster_waves_cc(rad_list)),
-                    "d": dire_tracker.update(cluster_waves_cc(dire_list)),
-                }
-            )
+            r_fr: list[list[int]] = []
+            d_fr: list[list[int]] = []
+            for uid, tm, x, y in live_creeps.values():
+                qx, qy = world_to_q1000(x, y)
+                if tm == 2:
+                    r_fr.append([uid, qx, qy])
+                else:
+                    d_fr.append([uid, qx, qy])
+            n_fr: list[list[int]] = []
+            for uid, x, y in live_neutrals.values():
+                qx, qy = world_to_q1000(x, y)
+                n_fr.append([uid, qx, qy])
+            rad_unit_frames.append(r_fr)
+            dire_unit_frames.append(d_fr)
+            neutral_unit_frames.append(n_fr)
             next_wave_s += wave_step_s
 
     p._on_entity_filtered(
         on_entity,
-        class_names=ward_classes | creep_classes | {tower_class} | landmark_classes,
+        class_names=ward_classes | creep_classes | {neutral_class, tower_class} | landmark_classes,
     )
     p.on_tick_start(on_tick)
 
@@ -986,6 +1047,10 @@ def parse_dem_single_pass(
         for t in towers.values()
     ]
 
+    lane_r_deltas = encode_unit_deltas(rad_unit_frames)
+    lane_d_deltas = encode_unit_deltas(dire_unit_frames)
+    neutral_deltas = encode_unit_deltas(neutral_unit_frames)
+
     return {
         "match_id": match_id,
         "parse_seconds": parse_s,
@@ -1002,18 +1067,20 @@ def parse_dem_single_pass(
         },
         "traj_meta": {"start_s": traj_start_s, "step_s": traj_step_s, "count": traj_count},
         "trajectories": trajectories,
-        "lane_waves_meta": {"start_s": 0, "step_s": wave_step_s, "count": len(wave_frames), "tracked": True},
-        "lane_waves": wave_frames,
+        "lane_waves_meta": {"start_s": 0, "step_s": wave_step_s, "count": len(rad_unit_frames), "format": "unit_delta"},
+        "lane_waves": {"r": lane_r_deltas, "d": lane_d_deltas},
+        "neutral_waves_meta": {"start_s": 0, "step_s": wave_step_s, "count": len(neutral_unit_frames), "format": "unit_delta"},
+        "neutral_waves": neutral_deltas,
         "towers": towers_out,
     }
 
 
-def download_and_parse_match(args: tuple[int, dict[str, Any]]) -> tuple[int, str]:
+def download_and_parse_match(args: tuple[int, dict[str, Any], bool]) -> tuple[int, str]:
     """Worker: fetch replay_url from OpenDota, download .dem.bz2, decompress, parse, save JSON."""
-    match_id, cached_match = args
+    match_id, cached_match, force = args
     _patch_ipv4()
     out_path = WARDS_DIR / f"{match_id}.json"
-    if out_path.exists():
+    if out_path.exists() and not force:
         return match_id, "already parsed"
 
     try:
@@ -1068,7 +1135,7 @@ def download_and_parse_match(args: tuple[int, dict[str, Any]]) -> tuple[int, str
         out_path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
         return (
             match_id,
-            f"OK dl={dl_s}s parse={data['parse_seconds']}s wards={len(data['wards'])} waves={len(data['lane_waves'])} ({out_path.stat().st_size:,} B)",
+            f"OK dl={dl_s}s parse={data['parse_seconds']}s wards={len(data['wards'])} frames={data['lane_waves_meta']['count']} ({out_path.stat().st_size:,} B)",
         )
     except Exception as e:
         return match_id, f"ERROR {e}"
@@ -1164,12 +1231,22 @@ def rebuild_index(cache: dict[str, Any]) -> dict[str, Any]:
     return index
 
 
+def _has_neutral_waves(path: Path) -> bool:
+    try:
+        txt = path.read_text(encoding="utf-8")
+        return '"neutral_waves":' in txt and '"unit_delta"' in txt
+    except Exception:
+        return False
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Incremental DreamLeague S30 warding replay syncer")
     ap.add_argument("--max-new", type=int, default=4, help="Max new replays to download & parse per run (default: 4)")
     ap.add_argument("--workers", type=int, default=2, help="Parallel parse workers (default: 2)")
     ap.add_argument("--seed-dir", type=str, default=None, help="Optional directory of pre-parsed <match_id>.json files to import")
     ap.add_argument("--match-ids", type=str, default=None, help="Optional comma-separated match IDs to prioritize")
+    ap.add_argument("--force", action="store_true", help="Re-parse even if wards/<match_id>.json already exists")
+    ap.add_argument("--backfill-neutrals", action="store_true", help="Also re-parse existing replays missing neutral_waves up to --max-new")
     ap.add_argument("--rebuild-index-only", action="store_true", help="Only rebuild wards_index.json without downloading")
     args = ap.parse_args()
 
@@ -1205,7 +1282,17 @@ def main() -> None:
             reverse=True,
         )
 
-    missing = [mid for mid in candidate_ids if not (WARDS_DIR / f"{mid}.json").exists()]
+    if args.force:
+        missing = candidate_ids
+    else:
+        missing = [mid for mid in candidate_ids if not (WARDS_DIR / f"{mid}.json").exists()]
+        if args.backfill_neutrals:
+            need_neut = [
+                mid for mid in candidate_ids
+                if (WARDS_DIR / f"{mid}.json").exists() and not _has_neutral_waves(WARDS_DIR / f"{mid}.json")
+            ]
+            missing = missing + need_neut
+
     to_run = missing[: max(0, args.max_new)]
 
     index_exists = INDEX_PATH.exists()
@@ -1216,11 +1303,11 @@ def main() -> None:
         return
 
     print(
-        f"Syncing {len(to_run)} of {len(missing)} unparsed DL30 replays (workers={args.workers})...",
+        f"Syncing {len(to_run)} of {len(missing)} queued DL30 replays (workers={args.workers})...",
         flush=True,
     )
     t_all = time.time()
-    tasks = [(mid, cache.get(str(mid), {})) for mid in to_run]
+    tasks = [(mid, cache.get(str(mid), {}), bool(args.force or args.backfill_neutrals)) for mid in to_run]
     ok_count = 0
     if args.workers <= 1 or len(tasks) == 1:
         for t in tasks:
