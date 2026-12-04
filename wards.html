@@ -244,11 +244,11 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
-              <div id="listSideBar" class="inline-flex items-center gap-0.5" title="Filter wards by map side (Radiant vs Dire) without changing top team selection">
+              <div id="listSideBar" class="inline-flex items-center gap-0.5" title="Filter wards by map side (Radiant vs Dire) with map counts — does not change top team selection">
                 <span class="text-[var(--muted-foreground)] mr-0.5">Side:</span>
-                <button data-side="all" class="px-1.5 py-0.5 rounded border font-medium pill-active">Both</button>
-                <button data-side="rad" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#34d399"></span>Rad</button>
-                <button data-side="dire" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#f87171"></span>Dire</button>
+                <button data-side="all" class="px-1.5 py-0.5 rounded border font-medium pill-active inline-flex items-center gap-0.5"><span>Both</span><span id="sideCntAll" class="font-mono text-[9px] opacity-75"></span></button>
+                <button data-side="rad" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#34d399"></span><span>Rad</span><span id="sideCntRad" class="font-mono text-[9px] opacity-75"></span></button>
+                <button data-side="dire" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#f87171"></span><span>Dire</span><span id="sideCntDire" class="font-mono text-[9px] opacity-75"></span></button>
               </div>
               <div id="listWardTypeBar" class="inline-flex items-center gap-0.5" title="Filter list &amp; map by ward type">
                 <button data-wtype="all" class="px-1.5 py-0.5 rounded border font-medium pill-active">All</button>
@@ -1154,11 +1154,11 @@ function renderPrepBrief() {
   const topOpen = [...openZones.entries()].sort((a, b) => b[1] - a[1])[0];
 
   const topFirstSpot = firstHotspots[0];
-  const firstCardTitle = isTeamScout ? "Common First-2 Spots" : "Opening First 2 Wards";
-  const firstCardCount = isTeamScout ? firstHotspots.length : firstAll.length;
+  const firstCardTitle = "First 2 Wards";
+  const firstCardCount = firstAll.length;
   const firstCardSub = isTeamScout
     ? (topFirstSpot
-        ? `${topFirstSpot.wardType === "observer" ? "Obs" : "Sen"}: <strong>${esc(topFirstSpot.zone)}</strong> (&times;${topFirstSpot.count} · ${topFirstSpot.sideLetter})${smokedFirstMaps ? ` · Lvl-1 Smoke ${smokedFirstMaps}/${totalBriefMaps}m` : ""}`
+        ? `${firstHotspots.length} common · Top: <strong>${esc(topFirstSpot.zone)}</strong> (&times;${topFirstSpot.count} ${topFirstSpot.sideLetter})${smokedFirstMaps ? ` · Smoke ${smokedFirstMaps}/${totalBriefMaps}m` : ""}`
         : (smokedFirstMaps ? `Lvl-1 Smoke ${smokedFirstMaps}/${totalBriefMaps}m${topOpen ? ` · Top: ${topOpen[0]}` : ""}` : (topOpen ? `Most used: ${topOpen[0]} (&times;${topOpen[1]})` : "Inspect opening obs &amp; camp sentries")))
     : `${smokedFirstMaps ? "<strong>Lvl-1 Smoke</strong> · " : ""}${firstObs.length} opening obs · ${firstAll.length - firstObs.length} camp sentries`;
 
@@ -1235,7 +1235,7 @@ function renderPrepBrief() {
         <span class="font-mono text-[10px] text-[var(--muted-foreground)] shrink-0">(${mapCountLabel})</span>
       </div>
     </div>
-    <button data-brief-act="first" class="brief-tile ${actCls("first")} w-full text-left px-2 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/[0.06] flex items-center justify-between gap-2 text-[11px]" title="${isTeamScout ? "Repeated spots for First 2 Observers & First 2 Sentries across all maps in scope" : "Each team's First 2 Observers & First 2 Sentries in this match"}">
+    <button data-brief-act="first" class="brief-tile ${actCls("first")} w-full text-left px-2 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/[0.06] flex items-center justify-between gap-2 text-[11px]" title="${isTeamScout ? "Each team's First 2 Observers &amp; First 2 Sentries — switch between Common Spots and all Placements" : "Each team's First 2 Observers &amp; First 2 Sentries in this match"}">
       <span class="font-semibold inline-flex items-center gap-1 shrink-0 text-amber-300">${ICO.bolt}${firstCardTitle} <span class="font-mono text-[10px] opacity-85">(${firstCardCount})</span></span>
       <span class="text-[10px] text-[var(--muted-foreground)] truncate">${firstCardSub}</span>
     </button>
@@ -1254,8 +1254,9 @@ function renderPrepBrief() {
   box.querySelectorAll("[data-brief-act]").forEach(btn => {
     btn.addEventListener("click", () => {
       const act = btn.dataset.briefAct;
-      if (act === "first") {
-        state.firstSubTab = state.scope === "all" ? "common" : "list";
+      const sameGroup = state.activeCue === act;
+      if (act === "first" && state.scope !== "all") {
+        state.firstSubTab = "list";
       }
       if (state.scope === "all" || act === "tendencies") {
         stopPlayback();
@@ -1263,7 +1264,12 @@ function renderPrepBrief() {
         state.selectedWardKey = null;
         syncMapModePills();
       }
-      setActiveCueTab(act);
+      if (sameGroup) {
+        syncUrl();
+        updateAll();
+      } else {
+        setActiveCueTab(act);
+      }
     });
   });
 }
@@ -1361,7 +1367,7 @@ function renderCueDeck() {
 
   // Clear active lens heading connecting the active Brief card / chip above to the list below
   const lensMap = {
-    first: { ico: ICO.bolt, col: "#fbbf24", lbl: isTeamScout ? (isFirstCommon ? `Common First-2 Spots (${fmtCnt(firstHotspots.length, firstHotspotsAll.length)})` : `First 2 Placements (${fmtCnt(firstList.length, firstListAll.length)})`) : `Opening First 2 Wards (${fmtCnt(firstList.length, firstListAll.length)})` },
+    first: { ico: ICO.bolt, col: "#fbbf24", lbl: isTeamScout ? (isFirstCommon ? `First 2 Wards — Common (${fmtCnt(firstHotspots.length, firstHotspotsAll.length)})` : `First 2 Wards — Placements (${fmtCnt(firstList.length, firstListAll.length)})`) : `First 2 Wards (${fmtCnt(firstList.length, firstListAll.length)})` },
     tendencies: { ico: ICO.target, col: "#fbbf24", lbl: `Common Spots (${fmtCnt(hotspots.length, Math.min(30, hotspotsAll.length))})` },
     vision: { ico: ICO.eye, col: "#4ade80", lbl: `High Vision (${fmtCnt(visionList.length, visionListAll.length)})` },
     sneaky: { ico: ICO.axe, col: "#a3e635", lbl: `Tricky / Dodged (${fmtCnt(sneakyList.length, sneakyListAll.length)})` },
@@ -3212,10 +3218,32 @@ function syncWardTypePills() {
   });
 }
 function syncSidePills() {
+  let bothGames = 0, radGames = 0, direGames = 0;
+  if (INDEX) {
+    for (const m of activeMatches()) {
+      const hasRad = matchesFocusTeam(m._rName);
+      const hasDire = matchesFocusTeam(m._dName);
+      if (hasRad) radGames++;
+      if (hasDire) direGames++;
+      if (hasRad || hasDire) bothGames++;
+    }
+  }
+  const cAll = document.getElementById("sideCntAll");
+  const cRad = document.getElementById("sideCntRad");
+  const cDire = document.getElementById("sideCntDire");
+  if (cAll) cAll.textContent = INDEX ? `(${bothGames})` : "";
+  if (cRad) cRad.textContent = INDEX ? `(${radGames})` : "";
+  if (cDire) cDire.textContent = INDEX ? `(${direGames})` : "";
+  const tips = {
+    all: `${bothGames} map${bothGames === 1 ? "" : "s"} total (Radiant + Dire)`,
+    rad: `${radGames} Radiant map${radGames === 1 ? "" : "s"} in current selection`,
+    dire: `${direGames} Dire map${direGames === 1 ? "" : "s"} in current selection`,
+  };
   document.querySelectorAll("#listSideBar button[data-side]").forEach(b => {
     const act = b.dataset.side === state.sideFilter;
     b.classList.toggle("pill-active", act);
     b.classList.toggle("pill-idle", !act);
+    if (INDEX && tips[b.dataset.side]) b.title = tips[b.dataset.side];
   });
 }
 function syncPhasePills() {
@@ -3233,6 +3261,7 @@ function syncFogPills() {
 
 function updateAll() {
   if (!INDEX) return;
+  syncSidePills();
   renderPrepBrief();
   renderCueDeck();
   const selW = scopeWards().find(w => wardKey(w) === state.selectedWardKey)
@@ -3252,7 +3281,7 @@ function enterTeamScout(defaultCue = null) {
   const teamRec = teamList.find(t => t.slug === state.teamSlug);
   state.focusTeam = teamRec ? teamRec.name : "all";
   if (defaultCue) state.activeCue = defaultCue;
-  if (state.activeCue === "first") state.firstSubTab = "common";
+  if (state.activeCue === "first" && state.firstSubTab !== "list") state.firstSubTab = "common";
   state.phase = "all";
   syncPhasePills();
   syncSelectors();
