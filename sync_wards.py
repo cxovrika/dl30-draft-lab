@@ -1248,6 +1248,7 @@ def main() -> None:
     ap.add_argument("--force", action="store_true", help="Re-parse even if wards/<match_id>.json already exists")
     ap.add_argument("--backfill-neutrals", action="store_true", help="Also re-parse existing replays missing neutral_waves up to --max-new")
     ap.add_argument("--rebuild-index-only", action="store_true", help="Only rebuild wards_index.json without downloading")
+    ap.add_argument("--no-rebuild-index", action="store_true", help="Skip rebuilding wards_index.json (for parallel shard jobs)")
     args = ap.parse_args()
 
     WARDS_DIR.mkdir(parents=True, exist_ok=True)
@@ -1298,7 +1299,7 @@ def main() -> None:
     index_exists = INDEX_PATH.exists()
     if not to_run:
         print(f"All {len(candidate_ids)} DL30 matches already parsed (or --max-new=0).", flush=True)
-        if not index_exists or imported > 0:
+        if not args.no_rebuild_index and (not index_exists or imported > 0):
             rebuild_index(cache)
         return
 
@@ -1325,7 +1326,7 @@ def main() -> None:
                     ok_count += 1
 
     print(f"Parsed {ok_count}/{len(to_run)} replays in {time.time() - t_all:.1f}s", flush=True)
-    if ok_count > 0 or imported > 0 or not index_exists:
+    if not args.no_rebuild_index and (ok_count > 0 or imported > 0 or not index_exists):
         rebuild_index(cache)
 
 

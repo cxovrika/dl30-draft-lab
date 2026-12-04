@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       max_new:
-        description: 'Max new ward replays to parse (default: 4)'
+        description: 'Max new ward replays to parse (default: 12)'
         required: false
-        default: '4'
+        default: '12'
         type: string
       match_ids:
         description: 'Optional comma-separated match IDs to prioritize'
@@ -55,10 +55,10 @@ jobs:
         if: github.event_name != 'push'
         continue-on-error: true
         env:
-          MAX_NEW: ${{ inputs.max_new || '4' }}
+          MAX_NEW: ${{ inputs.max_new || '12' }}
           MATCH_IDS: ${{ inputs.match_ids || '' }}
         run: |
-          ARGS=(--max-new "$MAX_NEW" --workers 2)
+          ARGS=(--max-new "$MAX_NEW" --workers 4)
           if [ -n "$MATCH_IDS" ]; then
             ARGS+=(--match-ids "$MATCH_IDS")
           fi

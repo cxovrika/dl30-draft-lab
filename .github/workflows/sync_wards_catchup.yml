@@ -1,0 +1,213 @@
+name: Catch Up Missing Warding Replays (Parallel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: 'Number of parallel runners (default: 5)'
+        required: false
+        default: '5'
+        type: string
+      max_total:
+        description: 'Max total missing replays to parse across all shards (default: 60)'
+        required: false
+        default: '60'
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dl30-sync-and-pages
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      has_work: ${{ steps.plan.outputs.has_work }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Refresh DL30 match list
+        run: python3 sync_dl30.py
+
+      - name: Plan balanced replay shards
+        id: plan
+        env:
+          SHARDS: ${{ inputs.shards || '5' }}
+          MAX_TOTAL: ${{ inputs.max_total || '60' }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          from pathlib import Path
+
+          cache = json.loads(Path("matches_cache.json").read_text(encoding="utf-8"))
+          all_ids = sorted(
+              (int(k) for k in cache.keys() if str(k).isdigit()),
+              key=lambda mid: (cache.get(str(mid), {}).get("start_time") or 0, mid),
+              reverse=True,
+          )
+          missing = [mid for mid in all_ids if not (Path("wards") / f"{mid}.json").exists()]
+          max_total = max(1, int(os.environ.get("MAX_TOTAL", "60")))
+          missing = missing[:max_total]
+          n_shards = max(1, min(8, int(os.environ.get("SHARDS", "5")), len(missing) or 1))
+
+          shards = []
+          if missing:
+              buckets = [[] for _ in range(n_shards)]
+              for i, mid in enumerate(missing):
+                  buckets[i % n_shards].append(str(mid))
+              for si, b in enumerate(buckets):
+                  if b:
+                      shards.append({"shard": si + 1, "ids": ",".join(b), "count": len(b)})
+
+          print(f"Planned {len(missing)} missing replays across {len(shards)} shards:")
+          for s in shards:
+              print(f"  shard {s['shard']}: {s['count']} replays -> {s['ids']}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"has_work={'true' if shards else 'false'}\n")
+              f.write(f"matrix={json.dumps({'include': shards}, separators=(',', ':'))}\n")
+          EOF
+
+      - name: Upload refreshed matches_cache.json for shards
+        if: steps.plan.outputs.has_work == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-cache
+          path: matches_cache.json
+          retention-days: 1
+
+  parse:
+    needs: plan
+    if: needs.plan.outputs.has_work == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download refreshed matches_cache.json
+        uses: actions/download-artifact@v4
+        with:
+          name: plan-cache
+          path: '.'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install parser dependencies
+        run: pip install --quiet gem-dota zstandard
+
+      - name: Parse shard ${{ matrix.shard }} (${{ matrix.count }} replays)
+        run: |
+          mkdir -p shard_out
+          python3 -u sync_wards.py --match-ids "${{ matrix.ids }}" --max-new "${{ matrix.count }}" --workers 4 --no-rebuild-index
+          for id in $(echo "${{ matrix.ids }}" | tr ',' ' '); do
+            if [ -f "wards/${id}.json" ]; then
+              cp "wards/${id}.json" "shard_out/${id}.json"
+            fi
+          done
+          ls -lh shard_out/ || true
+
+      - name: Upload parsed shard JSONs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ward-shard-${{ matrix.shard }}
+          path: shard_out/*.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+  commit:
+    needs: [plan, parse]
+    if: always() && needs.plan.outputs.has_work == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Refresh DL30 match list
+        run: python3 sync_dl30.py
+
+      - name: Download all parsed ward shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ward-shard-*
+          merge-multiple: true
+          path: wards
+
+      - name: Rebuild wards_index.json
+        run: python3 sync_wards.py --rebuild-index-only
+
+      - name: Commit and push synced replays
+        id: commit
+        run: |
+          if git diff --quiet dl30.json all_742.json pre_dl30.json matches_cache.json d2pt.json wards_index.json wards/ && [ -z "$(git ls-files --others --exclude-standard wards/)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No new ward replays produced."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add matches_cache.json dl30.json all_742.json pre_dl30.json d2pt.json wards_index.json wards/
+            MAPS=$(python3 -c "import json; print(json.load(open('dl30.json'))['meta']['total_maps'])")
+            WMAPS=$(python3 -c "import json; print(json.load(open('wards_index.json'))['meta']['total_maps'])")
+            git commit -m "chore(sync): catch up DL30 ward replays (${WMAPS}/${MAPS} maps)"
+            git pull --rebase origin main
+            git push origin main
+          fi
+
+  deploy:
+    needs: commit
+    if: needs.commit.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-catchup-${{ github.run_attempt }}
+          path: '.'
+
+      - name: Wait for artifact API consistency
+        run: sleep 5
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-catchup-${{ github.run_attempt }}
