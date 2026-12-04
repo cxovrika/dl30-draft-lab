@@ -121,8 +121,8 @@
       <!-- LEFT COLUMN: MAP TOOLBAR -> PLAYBACK / PHASE CONTROLS -> HIGH-RES MAP STAGE -->
       <div class="lg:col-span-7 flex flex-col gap-1.5 min-h-0 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2">
 
-        <!-- Single-Row Compact Map Toolbar -->
-        <div class="shrink-0 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+        <!-- Single-Row Compact Map Toolbar (Invariant across Live & Overlay — zero layout shift!) -->
+        <div class="shrink-0 min-h-[26px] flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
           <div class="flex flex-wrap items-center gap-1.5">
             <div id="mapViewModeBar" class="flex items-center gap-0.5">
               <button data-mapmode="live" id="btnMapLive" class="px-2 py-0.5 rounded border font-medium pill-active">Live</button>
@@ -132,15 +132,6 @@
               <button data-wtype="all" class="px-2 py-0.5 rounded border font-medium pill-active">Both</button>
               <button data-wtype="observer" id="btnTypeObs" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"></button>
               <button data-wtype="sentry" id="btnTypeSen" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"></button>
-            </div>
-            <div id="fogBar" class="flex items-center gap-1">
-              <span class="px-1 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-400 font-mono text-[10px] cursor-help" title="Approximate Fog of War — replays do not store a fog grid, so vision is estimated from unit radii (no trees/high-ground occlusion).">Fog Approx &#9432;</span>
-              <div id="fogBtns" class="flex items-center gap-0.5">
-                <button data-fog="both" class="px-1.5 py-0.5 rounded border pill-active">Both</button>
-                <button data-fog="2" class="px-1.5 py-0.5 rounded border pill-idle">Rad</button>
-                <button data-fog="3" class="px-1.5 py-0.5 rounded border pill-idle">Dire</button>
-                <button data-fog="off" class="px-1.5 py-0.5 rounded border pill-idle">Off</button>
-              </div>
             </div>
           </div>
 
@@ -152,53 +143,70 @@
           </div>
         </div>
 
-        <!-- VIDEO-STYLE TIMELINE SCRUBBER DOCK (ABOVE MAP) -->
-        <div id="playbackBar" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 space-y-1 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div class="flex items-center gap-1">
-              <button id="btnPlay" class="px-2.5 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Play</button>
-              <button id="btnBack5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
-              <button id="btnFwd5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
-              <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Playback speed">
-                <option value="1">1&times;</option>
-                <option value="2" selected>2&times;</option>
-                <option value="4">4&times;</option>
-                <option value="8">8&times;</option>
-              </select>
-              <select id="trailSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Hero movement trail length">
-                <option value="5">Trail 5s</option>
-                <option value="10" selected>Trail 10s</option>
-                <option value="15">Trail 15s</option>
-              </select>
+        <!-- FIXED-HEIGHT MODE CONTROL DOCK (LIVE PLAYBACK OR OVERLAY PHASES — MAP NEVER MOVES!) -->
+        <div id="mapControlSlot" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 lg:h-[70px] flex flex-col justify-center">
+          <!-- Live Mode: Playback + Fog + Video Scrubber -->
+          <div id="playbackBar" class="space-y-1 text-xs">
+            <div class="flex flex-wrap xl:flex-nowrap items-center justify-between gap-1 text-[11px] whitespace-nowrap">
+              <div class="flex items-center gap-1 min-w-0">
+                <button id="btnPlay" class="px-2 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Play</button>
+                <button id="btnBack5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">&minus;5s</button>
+                <button id="btnFwd5" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-mono">+5s</button>
+                <select id="speedSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Playback speed">
+                  <option value="1">1&times;</option>
+                  <option value="2" selected>2&times;</option>
+                  <option value="4">4&times;</option>
+                  <option value="8">8&times;</option>
+                </select>
+                <select id="trailSelect" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded px-1 py-0.5 font-mono" title="Hero movement trail length">
+                  <option value="5">5s</option>
+                  <option value="10" selected>10s</option>
+                  <option value="15">15s</option>
+                </select>
+                <div id="fogBar" class="flex items-center gap-0.5 ml-0.5">
+                  <span class="px-1 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-400 font-mono text-[10px] cursor-help" title="Approximate Fog of War — replays do not store a fog grid, so vision is estimated from unit radii (no trees/high-ground occlusion).">Fog &#9432;</span>
+                  <div id="fogBtns" class="flex items-center gap-0.5 text-[10px]">
+                    <button data-fog="both" class="px-1.5 py-0.5 rounded border pill-active">Both</button>
+                    <button data-fog="2" class="px-1.5 py-0.5 rounded border pill-idle">Rad</button>
+                    <button data-fog="3" class="px-1.5 py-0.5 rounded border pill-idle">Dire</button>
+                    <button data-fog="off" class="px-1.5 py-0.5 rounded border pill-idle">Off</button>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button id="liveReplayMatchPill" class="hidden px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-mono text-[10px]" title="Playing ward replay while keeping your dropdown scope intact — click to return to Static Overlay"></button>
+                <span id="replayLoadingBadge" class="hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[10px]">Loading…</span>
+                <span id="dayNightBadge" class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)]">☀ Day</span>
+                <span class="font-mono text-[11px] font-semibold tabular-nums">
+                  <span id="liveClock" class="text-[var(--primary)]">0:00</span><span id="liveDur" class="text-[var(--muted-foreground)] font-normal"> / 40:00</span>
+                </span>
+              </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button id="liveReplayMatchPill" class="hidden px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 font-mono text-[10px]" title="Playing ward replay while keeping your dropdown scope intact — click to return to Static Overlay"></button>
-              <span id="replayLoadingBadge" class="hidden px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono text-[10px]">Loading replay…</span>
-              <span id="dayNightBadge" class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)]">☀ Day</span>
-              <span class="font-mono text-xs font-semibold tabular-nums">
-                <span id="liveClock" class="text-[var(--primary)]">0:00</span><span id="liveDur" class="text-[var(--muted-foreground)] font-normal"> / 40:00</span>
-              </span>
+            <div id="scrubberWrap" class="relative w-full h-6 select-none">
+              <canvas id="timelineScrubber" class="w-full h-full rounded cursor-pointer"></canvas>
+              <div id="scrubTip" class="pointer-events-none hidden absolute top-6 z-20 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--foreground)] shadow whitespace-nowrap">0:00</div>
             </div>
           </div>
-          <div id="scrubberWrap" class="relative w-full h-6 select-none">
-            <canvas id="timelineScrubber" class="w-full h-full rounded cursor-pointer"></canvas>
-            <div id="scrubTip" class="pointer-events-none hidden absolute top-6 z-20 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono text-[10px] text-[var(--foreground)] shadow whitespace-nowrap">0:00</div>
-          </div>
-        </div>
 
-        <!-- Static Overlay Phase Controls -->
-        <div id="phaseFilterBar" class="hidden shrink-0 flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
-          <div id="phaseBtns" class="flex flex-wrap items-center gap-1">
-            <button data-phase="all" class="px-2 py-0.5 rounded border pill-active">All Phases</button>
-            <button data-phase="first" class="px-2 py-0.5 rounded border pill-idle">First 2</button>
-            <button data-phase="opening" class="px-2 py-0.5 rounded border pill-idle">&le;0:00</button>
-            <button data-phase="laning" class="px-2 py-0.5 rounded border pill-idle">0&ndash;10m</button>
-            <button data-phase="mid" class="px-2 py-0.5 rounded border pill-idle">10&ndash;25m</button>
-            <button data-phase="late" class="px-2 py-0.5 rounded border pill-idle">25m+</button>
-          </div>
-          <div class="flex items-center gap-2.5 text-[var(--muted-foreground)]">
-            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkClusters" type="checkbox" checked class="accent-[var(--primary)]" /><span>Favorite zones</span></label>
-            <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkAllDots" type="checkbox" class="accent-[var(--primary)]" /><span>All dots</span></label>
+          <!-- Overlay Mode: Phase Filter & Cluster Controls (occupies exact same height as Live dock) -->
+          <div id="phaseFilterBar" class="hidden space-y-1.5 text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="phaseBtns" class="flex flex-wrap items-center gap-1">
+                <button data-phase="all" class="px-2 py-0.5 rounded border pill-active">All Phases</button>
+                <button data-phase="first" class="px-2 py-0.5 rounded border pill-idle">First 2</button>
+                <button data-phase="opening" class="px-2 py-0.5 rounded border pill-idle">&le;0:00</button>
+                <button data-phase="laning" class="px-2 py-0.5 rounded border pill-idle">0&ndash;10m</button>
+                <button data-phase="mid" class="px-2 py-0.5 rounded border pill-idle">10&ndash;25m</button>
+                <button data-phase="late" class="px-2 py-0.5 rounded border pill-idle">25m+</button>
+              </div>
+              <div class="flex items-center gap-2.5 text-[var(--muted-foreground)]">
+                <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkClusters" type="checkbox" checked class="accent-[var(--primary)]" /><span>Favorite zones</span></label>
+                <label class="flex items-center gap-1 cursor-pointer select-none"><input id="chkAllDots" type="checkbox" class="accent-[var(--primary)]" /><span>All dots</span></label>
+              </div>
+            </div>
+            <div class="text-[10px] text-[var(--muted-foreground)] truncate">
+              Click any dashed zone or ward dot to inspect &middot; Scroll wheel to zoom, double-click to reset
+            </div>
           </div>
         </div>
 
@@ -2882,8 +2890,10 @@ function syncSelectors() {
   const radBtn = document.querySelector('#fogBtns button[data-fog="2"]');
   const direBtn = document.querySelector('#fogBtns button[data-fog="3"]');
   if (radBtn && direBtn) {
-    radBtn.textContent = fogM ? `${fogM._rTag} (R)` : "Rad";
-    direBtn.textContent = fogM ? `${fogM._dTag} (D)` : "Dire";
+    radBtn.textContent = fogM ? fogM._rTag : "Rad";
+    radBtn.title = fogM ? `${fogM._rName} (Radiant) Fog` : "Radiant Fog";
+    direBtn.textContent = fogM ? fogM._dTag : "Dire";
+    direBtn.title = fogM ? `${fogM._dName} (Dire) Fog` : "Dire Fog";
   }
 }
 
@@ -2902,7 +2912,7 @@ function syncMapModePills() {
   if (rpPill) {
     const showCross = isLive && replayM && state.scope !== String(replayM.match_id);
     rpPill.classList.toggle("hidden", !showCross);
-    if (showCross) rpPill.textContent = `${replayM._shortMatch} · × Overlay`;
+    if (showCross) rpPill.textContent = `${replayM._shortMatch} ×`;
   }
   requestAnimationFrame(fitMapSquare);
 }
