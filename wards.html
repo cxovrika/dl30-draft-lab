@@ -128,7 +128,7 @@
               <button data-mapmode="live" id="btnMapLive" class="px-2 py-0.5 rounded border font-medium pill-active">Live</button>
               <button data-mapmode="static" class="px-2 py-0.5 rounded border font-medium pill-idle">Overlay</button>
             </div>
-            <div id="wardTypeBar" class="flex items-center gap-0.5">
+            <div id="wardTypeBar" class="flex items-center gap-0.5" title="Filter wards displayed in Live Replay (independent of right-panel filter)">
               <button data-wtype="all" class="px-2 py-0.5 rounded border font-medium pill-active">Both</button>
               <button data-wtype="observer" id="btnTypeObs" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"></button>
               <button data-wtype="sentry" id="btnTypeSen" class="px-2 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"></button>
@@ -253,7 +253,7 @@
                 <button data-side="rad" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#34d399"></span><span>Rad</span><span id="sideCntRad" class="font-mono text-[9px] opacity-75"></span></button>
                 <button data-side="dire" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:#f87171"></span><span>Dire</span><span id="sideCntDire" class="font-mono text-[9px] opacity-75"></span></button>
               </div>
-              <div id="listWardTypeBar" class="inline-flex items-center gap-0.5" title="Filter list &amp; map by ward type">
+              <div id="listWardTypeBar" class="inline-flex items-center gap-0.5" title="Filter right-panel list &amp; Static Overlay by ward type (independent of Live Replay)">
                 <button data-wtype="all" class="px-1.5 py-0.5 rounded border font-medium pill-active">All</button>
                 <button data-wtype="observer" id="btnListTypeObs" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Obs</button>
                 <button data-wtype="sentry" id="btnListTypeSen" class="px-1.5 py-0.5 rounded border font-medium pill-idle inline-flex items-center gap-0.5">Sen</button>
@@ -383,6 +383,7 @@ const state = {
   firstSubTab: "common",
   mapMode: "live",
   wardType: "all",
+  liveWardType: "all",
   sideFilter: "all",
   phase: "all",
   search: "",
@@ -950,18 +951,16 @@ function filteredMapWards() {
   const liveOn = isLiveActive();
   if (!liveOn) return getOverlayData().dots;
   const replayM = activeReplayMatch();
-  // In Live Replay, render wards from the playing match (showing both teams when dropdown scope is All Maps so enemy dewards are visible)
+  // Live Replay knows about all wards in the playing match and filters strictly by its own liveWardType control
   const base = (state.scope !== "all" && state.focusTeam !== "all")
     ? replayM.wards.filter(w => matchesFocusTeam(w.team_name))
     : replayM.wards;
-  const q = state.search.trim().toLowerCase();
   const t = state.liveTime;
   const dwDur = Math.max(3.6, 3.6 * state.speed);
   return base.filter(w => {
     if (w.x == null || w.y == null) return false;
     const isSelLive = wardKey(w) === state.selectedWardKey;
-    if (!isSelLive && state.wardType !== "all" && w.type !== state.wardType) return false;
-    if (!isSelLive && !matchesSearch(w, q)) return false;
+    if (!isSelLive && state.liveWardType !== "all" && w.type !== state.liveWardType) return false;
     const active = w.placed_s <= t && t < w.end_s;
     const justKilled = w.outcome === "killed" && t >= w.end_s && t <= w.end_s + dwDur;
     return active || justKilled;
@@ -3212,6 +3211,7 @@ function syncUrl() {
     lens: state.activeCue !== defaultLens ? state.activeCue : null,
     sub: (state.activeCue === "first" && isTeamScout && state.firstSubTab === "list") ? "list" : null,
     wtype: state.wardType !== "all" ? state.wardType : null,
+    lwtype: state.liveWardType !== "all" ? state.liveWardType : null,
     side: state.sideFilter !== "all" ? state.sideFilter : null,
     phase: (!liveOn && state.phase !== "all") ? state.phase : null,
     fog: (liveOn && state.fogMode !== "both") ? state.fogMode : null,
@@ -3364,6 +3364,7 @@ function syncMapModePills() {
   });
   document.getElementById("playbackBar").classList.toggle("hidden", !isLive);
   document.getElementById("fogBar").classList.toggle("hidden", !isLive);
+  document.getElementById("wardTypeBar").classList.toggle("hidden", !isLive);
   document.getElementById("phaseFilterBar").classList.toggle("hidden", isLive);
   const rpPill = document.getElementById("liveReplayMatchPill");
   const replayM = activeReplayMatch();
@@ -3375,7 +3376,12 @@ function syncMapModePills() {
   requestAnimationFrame(fitMapSquare);
 }
 function syncWardTypePills() {
-  document.querySelectorAll("#wardTypeBar button[data-wtype], #listWardTypeBar button[data-wtype]").forEach(b => {
+  document.querySelectorAll("#wardTypeBar button[data-wtype]").forEach(b => {
+    const act = b.dataset.wtype === state.liveWardType;
+    b.classList.toggle("pill-active", act);
+    b.classList.toggle("pill-idle", !act);
+  });
+  document.querySelectorAll("#listWardTypeBar button[data-wtype]").forEach(b => {
     const act = b.dataset.wtype === state.wardType;
     b.classList.toggle("pill-active", act);
     b.classList.toggle("pill-idle", !act);
@@ -3613,7 +3619,15 @@ document.querySelectorAll("#mapViewModeBar button[data-mapmode]").forEach(btn =>
     updateAll();
   });
 });
-document.querySelectorAll("#wardTypeBar button[data-wtype], #listWardTypeBar button[data-wtype]").forEach(btn => {
+document.querySelectorAll("#wardTypeBar button[data-wtype]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.liveWardType = btn.dataset.wtype;
+    syncWardTypePills();
+    syncUrl();
+    drawMap();
+  });
+});
+document.querySelectorAll("#listWardTypeBar button[data-wtype]").forEach(btn => {
   btn.addEventListener("click", () => {
     state.wardType = btn.dataset.wtype;
     if (state.selectedCluster && state.wardType !== "all") {
@@ -3828,6 +3842,7 @@ window.addEventListener("resize", fitMapSquare);
     const reqLens = qp.get("lens");
     const reqSub = qp.get("sub");
     const reqWtype = qp.get("wtype");
+    const reqLwtype = qp.get("lwtype");
     const reqSide = qp.get("side");
     const reqPhase = qp.get("phase");
     const reqFog = qp.get("fog");
@@ -3869,6 +3884,7 @@ window.addEventListener("resize", fitMapSquare);
     const validPhases = ["all", "opening", "laning", "mid", "late"];
     if (reqFog && ["both", "2", "3", "off"].includes(reqFog)) state.fogMode = reqFog;
     if (reqWtype && ["all", "observer", "sentry"].includes(reqWtype)) state.wardType = reqWtype;
+    if (reqLwtype && ["all", "observer", "sentry"].includes(reqLwtype)) state.liveWardType = reqLwtype;
     if (reqSide && ["all", "rad", "dire"].includes(reqSide)) state.sideFilter = reqSide;
     if (reqPhase && validPhases.includes(reqPhase)) state.phase = reqPhase;
 
